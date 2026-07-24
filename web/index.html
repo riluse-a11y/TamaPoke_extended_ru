@@ -35,54 +35,55 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>🐢 TamaPoke</h1>
-  <p class="sub">A 151-Pokémon tamagotchi for the Waveshare ESP32-S3-Touch-AMOLED-1.75.
-     Install it from your browser — no Arduino, no drivers.</p>
+  <h1>🐢 TamaPoke Extended RU</h1>
+  <p class="sub">Тамагочи со 151 покемоном для Waveshare ESP32-S3-Touch-AMOLED-1.75.
+     Расширенная версия (бои, коллекция, ежедневные цели) с полным русским переводом —
+     интерфейс и имена покемонов. Прошивается прямо из браузера, без Arduino.</p>
 
   <p class="unsupported" id="unsupported">
-    ⚠️ Your browser doesn't support Web Serial. Use <b>Chrome</b> or <b>Edge</b> on a computer.
+    ⚠️ Ваш браузер не поддерживает Web Serial. Используйте <b>Chrome</b> или <b>Edge</b> на компьютере.
   </p>
 
-  <h2><span class="num">1</span>Flash the firmware</h2>
+  <h2><span class="num">1</span>Прошейте плату</h2>
   <div class="step">
-    <p>Plug the board in via USB and press install. Pick the port and wait.</p>
-    <esp-web-install-button manifest="manifest.json">
-      <button slot="activate">⚡ Install TamaPoke</button>
-      <span slot="unsupported">Browser not supported (use Chrome/Edge).</span>
-      <span slot="not-allowed">Needs HTTPS.</span>
+    <p>Подключите плату по USB и нажмите «Установить». Выберите порт и подождите.</p>
+    <esp-web-install-button manifest="manifest.json?v=1.27.4-ru">
+      <button slot="activate">⚡ Установить TamaPoke</button>
+      <span slot="unsupported">Браузер не поддерживается (используйте Chrome/Edge).</span>
+      <span slot="not-allowed">Нужен HTTPS.</span>
     </esp-web-install-button>
-    <p class="note">🔄 <b>Updating to a new version? Install <u>without</u> erasing</b> to keep
-       your Pokémon — the save lives in flash and the sprites on the microSD, so a normal
-       install keeps both. Only a full <b>Erase</b> wipes your saved pet (the SD sprites
-       survive even that). First time on a fresh board? You can erase, no problem.</p>
+    <p class="note">🔄 <b>Обновляетесь? Устанавливайте <u>без</u> стирания</b>, чтобы сохранить
+       питомца — обновление шьёт только части прошивки и не трогает область сохранения.
+       Только полное <b>стирание (Erase)</b> удаляет питомца. Новая плата? Можно стирать смело.</p>
   </div>
 
-  <h2><span class="num">2</span>Load the sprites onto the microSD</h2>
+  <h2><span class="num">2</span>Загрузите спрайты на microSD</h2>
   <div class="step">
-    <p>Put a microSD into the board (it formats itself). Press <b>Connect board</b>
-       and then <b>Load sprites</b>: they download and copy over USB automatically
-       (~40 MB, a few minutes). Don't remove the card.</p>
-    <p class="note">Close the step-1 install tab first (only one program can use
-       the port at a time).</p>
+    <p>Вставьте microSD в плату (отформатируется сама). Нажмите <b>Подключить плату</b>,
+       затем <b>Загрузить спрайты</b>: они скачаются и скопируются по USB автоматически
+       (~40 МБ, несколько минут). Не вынимайте карту.</p>
+    <p class="note">Сначала закройте окно установки из шага 1 (порт может использовать
+       только одна программа).</p>
     <div class="row">
-      <button id="connect">🔌 Connect board</button>
-      <button id="auto" disabled>⬇️ Load sprites</button>
+      <button id="connect">🔌 Подключить плату</button>
+      <button id="auto" disabled>⬇️ Загрузить спрайты</button>
     </div>
-    <p class="note">Have your own <code>.bin</code> files? <label style="cursor:pointer;text-decoration:underline">pick them manually<input id="files" type="file" accept=".bin" multiple disabled hidden></label></p>
-    <p class="note">🎨 Want to make your own sprites? See <a href="https://github.com/socquique/TamaPoke#generate-and-load-the-sprites-yourself" target="_blank">how to generate &amp; load them</a> in the repo.</p>
+    <p class="note">Есть свои файлы <code>.bin</code>? <label style="cursor:pointer;text-decoration:underline">выбрать вручную<input id="files" type="file" accept=".bin" multiple disabled hidden></label></p>
+    <p class="note">🎨 Хотите свои спрайты? Смотрите <a href="https://github.com/ShadowEnemyx/TamaPoke#generate-and-load-the-sprites-yourself" target="_blank">как их сгенерировать и загрузить</a>.</p>
     <div class="bar" id="bar"><div></div></div>
     <pre id="log"></pre>
   </div>
 
-  <h2>How to play</h2>
-  <p>Care for your egg until it hatches, feed it, play, train it and complete them
-     all. Tap the creature to pet it; swipe to open the Pokédex (sideways), the
-     stat card (up) or set the clock (down); the physical PWR button turns the
-     screen off (short press) or everything off (long press).
-     More in the <a href="https://github.com/socquique/TamaPoke" target="_blank">repository</a>.</p>
+  <h2>Как играть</h2>
+  <p>Заботьтесь о яйце, пока не вылупится; кормите, играйте, тренируйте и соберите всех.
+     Тап по существу — погладить; свайп — Покедекс (вбок), карточка характеристик (вверх),
+     часы (вниз); кнопка PWR выключает экран (коротко) или всё устройство (долго).
+     Подробнее — в <a href="https://github.com/riluse-a11y/TamaPoke_extended_ru" target="_blank">репозитории</a>.</p>
 
-  <p class="note">Sprites from <a href="https://github.com/PMDCollab/SpriteCollab" target="_blank">PMD SpriteCollab</a> (CC BY-NC).
-     Pokémon is a ™ of Nintendo / Game Freak. Non-commercial project.</p>
+  <p class="note">Русский перевод расширенной версии
+     <a href="https://github.com/ShadowEnemyx/TamaPoke" target="_blank">TamaPoke (expanded)</a>.
+     Спрайты — <a href="https://github.com/PMDCollab/SpriteCollab" target="_blank">PMD SpriteCollab</a> (CC BY-NC).
+     Pokémon — товарный знак Nintendo / Game Freak. Некоммерческий проект.</p>
 </div>
 
 <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js"></script>

@@ -1,4 +1,5 @@
 #include "i18n.h"
+#include "dex.h"
 #include "pet.h"        // MED_COUNT
 #include <Preferences.h>
 
@@ -28,13 +29,34 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "COM", "FEL", "ENE", "LIM",
     "REC %u",
     "PROGRESO", "Nv.%u", "%u min para Nv.%u", "EVOLUCION", "Forma final",
-    "Listo para evolucionar!", "Sube todo a 40 para evolucionar",
+    "Listo para evolucionar!", "Todo >=40 para evolucionar",
     "Evoluciona en %u niv.", "Descuidos: %u",
-    "SON ON", "SON OFF",
+    "SON TODO", "SON MED", "SON MIN", "SON OFF", "AHORRO ON", "AHORRO OFF",
     "EVOLUCIONAR", "%s quiere decirte algo...", "%s se siente abandonado...",
     "Evolucionar?", "Mantener forma", "Despedirse?", "Despedirse", "Quedaros juntos",
     "Elige tu inicial",
     "Sin sprites", "Cargalos en la SD",
+    "COMBATE SALVAJE", "LUCHAR", "HUIR", "VICTORIA!", "DERROTA", "%u rondas", "Dano %u/%u", "OK",
+    "ATACAR", "ESQUIVAR", "DESCANSAR", "Golpe %u", "Fallo!", "Esquivado!", "Cura +%u", "Huyo",
+    "V/D %u/%u", "RACHA %u", "MEJOR %u", "FUE +%u", "DEF +%u", "VEL +%u", "LIM +%u",
+    "Contra listo", "Sin descanso", "Combate salvaje?", "Luego",
+    "RAPIDO", "FUERTE",
+    "Rival esquivo", "Guardia",
+    "BOLA", "ATRAPA", "MEMO", "LIMPIA", "TIPO", "ATRAPA!", "LIMPIA!", "TIPO!", "RONDA %u",
+    "HALLADO!", "CARICIA!", "SUERTE!",
+    "CARACTER", "EQUILIBRADO", "JUGUETON", "VALIENTE", "TRANQUILO", "PEREZOSO",
+    "Estable", "Ama jugar", "Listo para luchar", "Relajado", "Comodo",
+    "RECORDS", "EDAD %lud",
+    "DIARIO", "HECHO", "BONUS", "CUIDAR", "JUGAR", "GANAR", "ATRAPA 5", "MEMO 3",
+    "ATRAPAR", "DEJAR", "ATRAPADO!", "ESCAPO", "ATRAPADO", "CRIADO",
+    "TODOS",
+    "EFECTIVO", "DEBIL",
+    "CAJA", "SIN CAPTURAS", "CAPTURADOS %u/151",
+    "FELIZ!", "VINC +1", "ESPERA",
+    "MANANA", "DIA", "TARDE", "NOCHE",
+    "META DEX %u", "BONUS DEX", "CONOCIDOS %u/151",
+    "DEX", "TIPO", "CRIADO", "%u/%u",
+    "CERCA!",
   },
   // ---------------- EN ----------------
   {
@@ -59,11 +81,32 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "PROGRESS", "Lv.%u", "%u min to Lv.%u", "EVOLUTION", "Final form",
     "Ready to evolve!", "All needs >=40 to evolve",
     "Evolves in %u lv.", "Slip-ups: %u",
-    "SND ON", "SND OFF",
+    "SND ALL", "SND MID", "SND LOW", "SND OFF", "SAVE ON", "SAVE OFF",
     "EVOLVE!", "%s wants to tell you...", "%s feels abandoned...",
     "Evolve?", "Keep form", "Say goodbye?", "Goodbye", "Stay together",
     "Choose your starter",
     "No sprites", "Load them onto the SD",
+    "WILD BATTLE", "FIGHT", "RUN", "WIN!", "LOSS", "%u rounds", "Damage %u/%u", "OK",
+    "ATTACK", "DODGE", "REST", "Hit %u", "Missed!", "Dodged!", "Rest +%u", "Ran away",
+    "W/L %u/%u", "STREAK %u", "BEST %u", "ATK +%u", "DEF +%u", "SPD +%u", "HYG +%u",
+    "Counter ready", "No rest left", "Wild battle?", "Later",
+    "QUICK", "HEAVY",
+    "Enemy dodged", "Guard",
+    "BALL", "CATCH", "MEMO", "CLEAN", "TYPE", "CATCH!", "CLEAN!", "TYPE!", "ROUND %u",
+    "FOUND!", "PET!", "LUCKY!",
+    "PERSONALITY", "BALANCED", "PLAYFUL", "BRAVE", "CALM", "LAZY",
+    "Steady", "Loves games", "Battle ready", "Relaxed", "Cozy",
+    "RECORDS", "AGE %lud",
+    "DAILY", "DONE", "BONUS", "CARE", "PLAY", "WIN", "CATCH 5", "MEMO 3",
+    "CATCH", "LEAVE", "CAUGHT!", "ESCAPED", "CAUGHT", "RAISED",
+    "ALL",
+    "EFFECTIVE", "WEAK",
+    "BOX", "NO CATCHES", "CAUGHT %u/151",
+    "HAPPY!", "BOND +1", "WAIT",
+    "MORNING", "DAY", "EVENING", "NIGHT",
+    "DEX GOAL %u", "DEX REWARD", "KNOWN %u/151",
+    "DEX", "TYPE", "RAISED", "%u/%u",
+    "CLOSE!",
   },
   // ---------------- FR ----------------
   {
@@ -88,11 +131,32 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "PROGRES", "Niv.%u", "%u min pour Niv.%u", "EVOLUTION", "Forme finale",
     "Pret a evoluer!", "Tout a 40 pour evoluer",
     "Evolue dans %u niv.", "Negligences: %u",
-    "SON ON", "SON OFF",
+    "SON MAX", "SON MOY", "SON MIN", "SON OFF", "ECO ON", "ECO OFF",
     "EVOLUER", "%s veut te parler...", "%s se sent abandonne...",
     "Evoluer?", "Garder forme", "Dire adieu?", "Adieu", "Rester ensemble",
     "Choisis ton starter",
     "Pas de sprites", "Charge-les sur la SD",
+    "COMBAT SAUVAGE", "COMBAT", "FUIR", "VICTOIRE!", "DEFAITE", "%u tours", "Degats %u/%u", "OK",
+    "ATTAQUE", "ESQUIVE", "REPOS", "Coup %u", "Rate!", "Esquive!", "Soin +%u", "Fuite",
+    "V/D %u/%u", "SERIE %u", "REC %u", "ATQ +%u", "DEF +%u", "VIT +%u", "HYG +%u",
+    "Contre pret", "Plus de repos", "Combat sauvage?", "Plus tard",
+    "RAPIDE", "FORT",
+    "Ennemi esquive", "Garde",
+    "BALLE", "ATTRAPE", "MEMO", "NETTOIE", "TYPE", "ATTRAPE!", "NETTOIE!", "TYPE!", "TOUR %u",
+    "TROUVE!", "CARESSE!", "CHANCE!",
+    "CARACTERE", "EQUILIBRE", "JOUEUR", "BRAVE", "CALME", "PARESSEUX",
+    "Stable", "Aime jouer", "Pret au combat", "Detendu", "Douillet",
+    "RECORDS", "AGE %lud",
+    "QUOTIDIEN", "FAIT", "BONUS", "SOIN", "JOUER", "GAGNER", "ATTRAPE 5", "MEMO 3",
+    "CAPTURER", "LAISSER", "CAPTURE!", "FUI", "CAPTURE", "ELEVE",
+    "TOUS",
+    "EFFICACE", "FAIBLE",
+    "BOITE", "AUCUNE PRISE", "CAPTURES %u/151",
+    "HEUREUX!", "LIEN +1", "ATTENDS",
+    "MATIN", "JOUR", "SOIR", "NUIT",
+    "BUT DEX %u", "BONUS DEX", "CONNUS %u/151",
+    "DEX", "TYPE", "ELEVE", "%u/%u",
+    "PRESQUE!",
   },
   // ---------------- DE ----------------
   {
@@ -111,17 +175,38 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "%s   ALTER %lud", "Name tippen: umbenennen",
     "KAMPF", "ANG", "VER", "INI", "GEW", "KRAFT TRAINIEREN",
     "MEDAILLEN %d/%d", "tippen: zurueck",
-    "NAME:", "tippen zum zurueck",
+    "NAME:", "tippen: zurueck",
     "ESS", "FRO", "ENE", "HYG",
     "REK %u",
     "FORTSCHRITT", "Lv.%u", "%u min bis Lv.%u", "ENTWICKLUNG", "Endform",
     "Bereit zur Entwicklung!", "Alles >=40 zur Entwicklung",
     "Entwickelt in %u Lv.", "Patzer: %u",
-    "TON AN", "TON AUS",
+    "TON VIEL", "TON MIT", "TON WEN", "TON AUS", "SPAREN AN", "SPAREN AUS",
     "ENTWICKELN", "%s will dir etwas sagen...", "%s fuehlt sich verlassen...",
     "Entwickeln?", "Form behalten", "Abschied?", "Lebwohl", "Zusammen bleiben",
-    "Waehle dein Starter",
+    "Starter waehlen",
     "Keine Sprites", "Auf die SD laden",
+    "WILDER KAMPF", "KAEMPFEN", "FLIEHEN", "SIEG!", "NIEDERLAGE", "%u Runden", "Schaden %u/%u", "OK",
+    "ANGRIFF", "AUSWEICHEN", "RUHEN", "Treffer %u", "Verfehlt!", "Ausgewichen!", "Heilung +%u", "Geflohen",
+    "S/N %u/%u", "SERIE %u", "BESTE %u", "ANG +%u", "VER +%u", "INI +%u", "HYG +%u",
+    "Konter bereit", "Keine Ruhe", "Wilder Kampf?", "Spaeter",
+    "SCHNELL", "STARK",
+    "Gegner wich aus", "Schutz",
+    "BALL", "FANGEN", "MEMO", "PUTZEN", "TYP", "FANGEN!", "PUTZEN!", "TYP!", "RUNDE %u",
+    "GEFUNDEN!", "STREICHEL!", "GLUECK!",
+    "WESEN", "AUSGEGLICHEN", "VERSPIELT", "MUTIG", "RUHIG", "TRAEGE",
+    "Stabil", "Mag Spiele", "Kampfbereit", "Entspannt", "Gemuetlich",
+    "REKORDE", "ALTER %lud",
+    "TAEGLICH", "FERTIG", "BONUS", "PFLEGE", "SPIELEN", "SIEG", "FANG 5", "MEMO 3",
+    "FANGEN", "GEHEN", "GEFANGEN!", "ENTKOMMEN", "GEFANGEN", "AUFGEZOGEN",
+    "ALLE",
+    "EFFEKTIV", "SCHWACH",
+    "BOX", "KEINE FAENGE", "GEFANGEN %u/151",
+    "FROH!", "BND +1", "WARTEN",
+    "MORGEN", "TAG", "ABEND", "NACHT",
+    "DEX ZIEL %u", "DEX BONUS", "BEKANNT %u/151",
+    "DEX", "TYP", "AUFZ.", "%u/%u",
+    "KNAPP!",
   },
   // ---------------- IT ----------------
   {
@@ -146,11 +231,32 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "PROGRESSI", "Lv.%u", "%u min per Lv.%u", "EVOLUZIONE", "Forma finale",
     "Pronto a evolvere!", "Tutto a 40 per evolvere",
     "Evolve tra %u liv.", "Disattenzioni: %u",
-    "AUD ON", "AUD OFF",
+    "AUD MAX", "AUD MED", "AUD MIN", "AUD OFF", "RISPARM ON", "RISPARM OFF",
     "EVOLVI", "%s vuole dirti qualcosa...", "%s si sente abbandonato...",
     "Evolvere?", "Mantieni forma", "Salutare?", "Addio", "Restare insieme",
     "Scegli l'iniziale",
     "Senza sprite", "Caricali sulla SD",
+    "LOTTA SELVATICA", "LOTTA", "FUGGI", "VITTORIA!", "SCONFITTA", "%u turni", "Danni %u/%u", "OK",
+    "ATTACCA", "SCHIVA", "RIPOSA", "Colpo %u", "Mancato!", "Schivato!", "Cura +%u", "Fuggito",
+    "V/S %u/%u", "SERIE %u", "BEST %u", "ATT +%u", "DIF +%u", "VEL +%u", "IGI +%u",
+    "Contrattacco", "Niente riposo", "Lotta selvatica?", "Dopo",
+    "RAPIDO", "FORTE",
+    "Nemico schiva", "Guardia",
+    "PALLA", "PRENDI", "MEMO", "PULISCI", "TIPO", "PRENDI!", "PULISCI!", "TIPO!", "TURNO %u",
+    "TROVATO!", "CAREZZA!", "FORTUNA!",
+    "CARATTERE", "EQUILIBRATO", "GIOCOSO", "CORAGGIOSO", "CALMO", "PIGRO",
+    "Stabile", "Ama giocare", "Pronto a lottare", "Rilassato", "Comodo",
+    "RECORD", "ETA %lud",
+    "QUOTID.", "FATTO", "BONUS", "CURA", "GIOCA", "VINCI", "PRENDI 5", "MEMO 3",
+    "PRENDI", "LASCIA", "PRESO!", "FUGGITO", "PRESO", "ALLEVATO",
+    "TUTTI",
+    "EFFICACE", "DEBOLE",
+    "BOX", "NESSUNA PRESA", "PRESI %u/151",
+    "FELICE!", "LEG +1", "ASPETTA",
+    "MATTINA", "GIORNO", "SERA", "NOTTE",
+    "OBIETTIVO DEX %u", "BONUS DEX", "VISTI %u/151",
+    "DEX", "TIPO", "ALLEV.", "%u/%u",
+    "QUASI!",
   },
   // ---------------- PT ----------------
   {
@@ -175,12 +281,81 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "PROGRESSO", "Niv.%u", "%u min para Niv.%u", "EVOLUCAO", "Forma final",
     "Pronto a evoluir!", "Tudo a 40 para evoluir",
     "Evolui em %u niv.", "Descuidos: %u",
-    "SOM ON", "SOM OFF",
+    "SOM MAX", "SOM MED", "SOM MIN", "SOM OFF", "POUPA ON", "POUPA OFF",
     "EVOLUIR", "%s quer dizer-te algo...", "%s sente-se abandonado...",
     "Evoluir?", "Manter forma", "Despedir?", "Adeus", "Ficar juntos",
     "Escolhe o inicial",
     "Sem sprites", "Carrega-os no SD",
+    "BATALHA SELVAGEM", "LUTAR", "FUGIR", "VITORIA!", "DERROTA", "%u rondas", "Dano %u/%u", "OK",
+    "ATACAR", "DESVIAR", "DESCANSAR", "Golpe %u", "Falhou!", "Desviou!", "Cura +%u", "Fugiu",
+    "V/D %u/%u", "SEQ %u", "REC %u", "ATQ +%u", "DEF +%u", "VEL +%u", "HIG +%u",
+    "Contra pronto", "Sem descanso", "Batalha selvagem?", "Depois",
+    "RAPIDO", "FORTE",
+    "Rival desviou", "Guarda",
+    "BOLA", "APANHA", "MEMO", "LIMPA", "TIPO", "APANHA!", "LIMPA!", "TIPO!", "RONDA %u",
+    "ACHADO!", "CARINHO!", "SORTE!",
+    "PERSONALIDADE", "EQUILIBRADO", "BRINCALHAO", "VALENTE", "CALMO", "PREGUICOSO",
+    "Estavel", "Gosta de jogos", "Pronto p/ lutar", "Relaxado", "Confortavel",
+    "RECORDES", "IDADE %lud",
+    "DIARIO", "FEITO", "BONUS", "CUIDAR", "JOGAR", "VENCER", "APANHA 5", "MEMO 3",
+    "APANHAR", "DEIXAR", "APANHADO!", "FUGIU", "APANHADO", "CRIADO",
+    "TODOS",
+    "EFETIVO", "FRACO",
+    "CAIXA", "SEM CAPTURAS", "APANHADOS %u/151",
+    "FELIZ!", "LACO +1", "ESPERA",
+    "MANHA", "DIA", "TARDE", "NOITE",
+    "META DEX %u", "BONUS DEX", "CONHECIDOS %u/151",
+    "DEX", "TIPO", "CRIADO", "%u/%u",
+    "PERTO!",
   },
+  // ---------------- RU ----------------
+  {
+    "Эволюционирует!", "Ням-ням!", "Ему нравится!", "Проголодался!",
+    "Пора купаться!", "Устал...", "Грустит...", "Растолстел...",
+    "Это ШАЙНИ!!", "Он счастлив", "СПАСИБО! Прощай", "Он сбежал...",
+    "Пока! Машет лапкой...", "ЯЙЦО", "Легендарное яйцо!?", "Редкое яйцо!",
+    "Коснись яйца...", "Шевелится!", "Вот-вот!", "ПОКЕДЕКС %u/151",
+    "%s%s Ур.%u", "Отпустить %s?", "ДА", "НЕТ",
+    "%u УДАРОВ", "СИЛА +%u", "НОВЫЙ РЕКОРД!", "РЕКОРД: %u",
+    "БЕЙ БЫСТРЕЙ!", "ОЧКИ: %u", "Как весело!", "+радость",
+    "ВРЕМЯ", "ЧАС", "МИН", "свайп вверх: отмена",
+    "Язык", "МЕДАЛЬ!", "КЛАСС!", "СЕРИЯ %u ДНЕЙ!",
+    "СЕРИЯ %u  рек %u", "СВЯЗЬ", "ЯГОДА ???", "КРАСНАЯ ЯГОДА",
+    "СИНЯЯ ЯГОДА", "ЗЕЛЕНАЯ ЯГОДА", "%s   ВОЗРАСТ %luд", "тап по имени: переименовать",
+    "БОЙ", "АТК", "ЗАЩ", "СКР",
+    "ВЕС", "ТРЕНИРОВКА СИЛЫ", "МЕДАЛИ %d/%d", "тап: назад",
+    "ИМЯ:", "коснись: назад", "ЕДА", "РАД",
+    "ЭНР", "ЧИС", "РЕК %u", "ПРОГРЕСС",
+    "Ур.%u", "%u мин до Ур.%u", "ЭВОЛЮЦИЯ", "Финальная форма",
+    "Готов к эволюции!", "Все шкалы >=40 для эволюции", "Эволюция через %u ур.", "Упущения: %u",
+    "ЗВУК ВСЕ", "ЗВУК СРЕД", "ЗВУК МИН", "ЗВ ВЫКЛ",
+    "ЭКО ВКЛ", "ЭКО ВЫКЛ", "ЭВОЛЮЦИЯ!", "%s хочет что-то сказать...",
+    "%s тоскует без тебя...", "Эволюция?", "Оставить форму", "Попрощаться?",
+    "Прощай", "Остаться вместе", "Выбери стартера", "Нет спрайтов",
+    "Загрузи их на SD", "ДИКИЙ БОЙ", "БОЙ", "БЕГ",
+    "ПОБЕДА!", "ПОРАЖЕНИЕ", "%u раундов", "Урон %u/%u",
+    "ОК", "АТАКА", "УВОРОТ", "ОТДЫХ",
+    "Удар %u", "Мимо!", "Уклонился!", "Отдых +%u",
+    "Сбежал", "П/П %u/%u", "СЕРИЯ %u", "РЕКОРД %u",
+    "АТК +%u", "ЗАЩ +%u", "СКР +%u", "ГИГ +%u",
+    "Контра готова", "Нет отдыха", "Дикий бой?", "Позже",
+    "БЫСТРО", "СИЛЬНО", "Враг уклонился", "Защита",
+    "МЯЧ", "ЛОВЛЯ", "ПАМЯТЬ", "УБОРКА",
+    "ТИПЫ", "ЛОВИ!", "УБОРКА!", "ТИП!",
+    "РАУНД %u", "НАШЕЛ!", "ЛАСКА!", "УДАЧА!",
+    "ХАРАКТЕР", "БАЛАНС", "ИГРИВЫЙ", "СМЕЛЫЙ",
+    "СПОКОЙНЫЙ", "ЛЕНИВЫЙ", "Стабильный", "Любит игры",
+    "Готов к бою", "Расслаблен", "Уютный", "РЕКОРДЫ",
+    "ВОЗР %luд", "НА ДЕНЬ", "ГОТОВО", "БОНУС",
+    "УХОД", "ИГРА", "ПОБЕДА", "ЛОВЛЯ 5",
+    "ПАМЯТЬ 3", "ЛОВИТЬ", "УЙТИ", "ПОЙМАН!",
+    "УБЕЖАЛ", "ПОЙМАН", "ВЫРАЩЕН", "ВСЕ",
+    "СУПЕР", "СЛАБО", "БОКС", "ПУСТО",
+    "ПОЙМАНО %u/151", "РАД!", "СВЯЗЬ +1", "ЖДИ",
+    "УТРО", "ДЕНЬ", "ВЕЧЕР", "НОЧЬ",
+    "ЦЕЛЬ ДЕКС %u", "НАГРАДА ДЕКС", "ИЗВЕСТНО %u/151", "ДЕКС",
+    "ТИП", "ВЫРАЩ.", "%u/%u", "БЛИЗКО!"
+  }
 };
 
 // Nombres de medalla en sus tres longitudes [idioma][medalla].
@@ -191,6 +366,11 @@ static const char *const MED_NAME[LANG_COUNT][MED_COUNT] = {
   { "Lv.10", "Lv.25", "Lv.50", "BEERE", "7 SERIE", "BINDUNG", "ENDFORM", "FIT" },
   { "Lv.10", "Lv.25", "Lv.50", "BACCA", "SERIE 7", "LEGAME", "FORMA MAX", "IN FORMA" },
   { "Niv.10", "Niv.25", "Niv.50", "BAGA", "SEQ 7", "LACO", "FORMA MAX", "EM FORMA" },
+  // ---------------- RU ----------------
+  {
+    "Ур.10", "Ур.25", "Ур.50", "ЯГОДА",
+    "СЕРИЯ 7", "СВЯЗЬ", "МАКС ФОРМА", "В ФОРМЕ"
+  }
 };
 static const char *const MED_LBL[LANG_COUNT][MED_COUNT] = {
   { "Nv10", "Nv25", "Nv50", "BAYA", "7DIAS", "VINC", "TOPE", "SANO" },
@@ -199,6 +379,11 @@ static const char *const MED_LBL[LANG_COUNT][MED_COUNT] = {
   { "Lv10", "Lv25", "Lv50", "BEERE", "7TAGE", "BND", "END", "FIT" },
   { "Lv10", "Lv25", "Lv50", "BACCA", "7GG", "LEG", "MAX", "FIT" },
   { "Niv10", "Niv25", "Niv50", "BAGA", "7DIAS", "LACO", "MAX", "FIT" },
+  // ---------------- RU ----------------
+  {
+    "Ур10", "Ур25", "Ур50", "ЯГОДА",
+    "7ДНЕЙ", "СВЗ", "МАКС", "ФИТ"
+  }
 };
 static const char *const MED_DSC[LANG_COUNT][MED_COUNT] = {
   { "NIVEL 10", "NIVEL 25", "NIVEL 50", "BAYA HALLADA",
@@ -213,12 +398,78 @@ static const char *const MED_DSC[LANG_COUNT][MED_COUNT] = {
     "SERIE 7 GIORNI", "LEGAME MAX", "FORMA FINALE", "IN FORMA" },
   { "NIVEL 10", "NIVEL 25", "NIVEL 50", "BAGA ACHADA",
     "SEQ 7 DIAS", "LACO MAX", "FORMA FINAL", "EM FORMA" },
+  // ---------------- RU ----------------
+  {
+    "УРОВЕНЬ 10", "УРОВЕНЬ 25", "УРОВЕНЬ 50", "ЯГОДА НАЙДЕНА",
+    "СЕРИЯ 7 ДНЕЙ", "МАКС СВЯЗЬ", "ФИНАЛЬНАЯ ФОРМА", "В ФОРМЕ"
+  }
 };
 
-const char *T(StrId id) { return STRINGS[gLang][id]; }
-const char *medalName(int i)  { return MED_NAME[gLang][i]; }
-const char *medalLabel(int i) { return MED_LBL[gLang][i]; }
-const char *medalDesc(int i)  { return MED_DSC[gLang][i]; }
+
+// ---- RU: conversion UTF-8 -> CP1251 -------------------------------------
+// Las cadenas rusas se guardan en UTF-8 (legibles en el repo) y se convierten
+// una sola vez a CP1251, que es lo que dibuja la fuente 5x7 parcheada
+// (cirilico en 0xC0-0xFF). Ё/ё se aproximan con Е/е (no hay glifo).
+static char *utf8ToCp1251(const char *s) {
+  char *out = (char *)malloc(strlen(s) + 1);  // CP1251 nunca es mas largo
+  char *o = out;
+  const uint8_t *p = (const uint8_t *)s;
+  while (*p) {
+    if (*p < 0x80) { *o++ = (char)*p++; continue; }
+    uint32_t cp = '?';
+    if ((*p & 0xE0) == 0xC0 && (p[1] & 0xC0) == 0x80) {
+      cp = ((uint32_t)(*p & 0x1F) << 6) | (p[1] & 0x3F);
+      p += 2;
+    } else if ((*p & 0xF0) == 0xE0 && (p[1] & 0xC0) == 0x80 && (p[2] & 0xC0) == 0x80) {
+      cp = ((uint32_t)(*p & 0x0F) << 12) | ((uint32_t)(p[1] & 0x3F) << 6) | (p[2] & 0x3F);
+      p += 3;
+    } else {
+      p++;
+    }
+    if (cp >= 0x0410 && cp <= 0x044F) *o++ = (char)(0xC0 + (cp - 0x0410));  // А..я
+    else if (cp == 0x0401) *o++ = (char)0xC5;  // Ё -> Е
+    else if (cp == 0x0451) *o++ = (char)0xE5;  // ё -> е
+    else *o++ = '?';
+  }
+  *o = 0;
+  return out;
+}
+static const char *ruCached(const char *utf8, char **slot) {
+  if (!*slot) *slot = utf8ToCp1251(utf8);
+  return *slot;
+}
+
+// Convierte cualquier literal UTF-8 a CP1251 con cache por puntero. Para cadenas
+// RU que se dibujan directamente (tipos, ayuda) y no pasan por T().
+const char *ruConv(const char *utf8) {
+  static const char *keys[128];
+  static char *vals[128];
+  static int n = 0;
+  for (int i = 0; i < n; i++)
+    if (keys[i] == utf8) return vals[i];
+  if (n < 128) { keys[n] = utf8; vals[n] = utf8ToCp1251(utf8); return vals[n++]; }
+  return utf8ToCp1251(utf8);  // overflow improbable: sin cache
+}
+static char *ruStr[STR_COUNT];
+static char *ruMedN[MED_COUNT], *ruMedL[MED_COUNT], *ruMedD[MED_COUNT];
+static char *ruName[DEX_COUNT + 1];  // nombres RU (UTF-8 -> CP1251, cacheados)
+
+const char *T(StrId id) {
+  if (gLang == LANG_RU) return ruCached(STRINGS[LANG_RU][id], &ruStr[id]);
+  return STRINGS[gLang][id];
+}
+
+const char *dexName(int16_t dex) {
+  if (dex < 1 || dex > DEX_COUNT) return "?";
+  // RU: los nombres van en UTF-8 en dex.h y se convierten a CP1251 como el resto.
+  if (gLang == LANG_RU) return ruCached(DEX_NAMES[LANG_RU][dex], &ruName[dex]);
+  uint8_t lang = (gLang < LANG_COUNT) ? (uint8_t)gLang : LANG_DEFAULT;
+  if (lang >= DEX_LANG_COUNT) lang = LANG_DEFAULT;
+  return DEX_NAMES[lang][dex];
+}
+const char *medalName(int i)  { if (gLang==LANG_RU) return ruCached(MED_NAME[LANG_RU][i], &ruMedN[i]); return MED_NAME[gLang][i]; }
+const char *medalLabel(int i) { if (gLang==LANG_RU) return ruCached(MED_LBL[LANG_RU][i], &ruMedL[i]); return MED_LBL[gLang][i]; }
+const char *medalDesc(int i)  { if (gLang==LANG_RU) return ruCached(MED_DSC[LANG_RU][i], &ruMedD[i]); return MED_DSC[gLang][i]; }
 
 void loadLang() {
   Preferences p;
