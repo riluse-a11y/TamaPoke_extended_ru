@@ -42,8 +42,13 @@ pio run -e tamapoke-ru
 # -> .pio/build/tamapoke-ru/firmware.bin (+ bootloader/partitions)
 ```
 
-Собрано и проверено: платформа pioarduino 53.03.13 (ядро ESP32 3.x),
-GFX Library for Arduino, схема разделов `default_16MB.csv`.
+Собрано и проверено **на железе**: платформа pioarduino **55.03.311**
+(ядро ESP32 **3.3.11**), GFX Library for Arduino, схема разделов `default_16MB.csv`.
+
+> ⚠️ **Важно — ядро 3.3.11 обязательно.** На старых ядрах (3.1.x из pioarduino
+> 53.03.13) не инициализируется I2S (`gdma: user context not in internal RAM` →
+> нет звука) и падает бой. На 3.3.11 и звук, и бои работают. Прошивка в
+> `web/firmware/` уже собрана на 3.3.11.
 
 ---
 
