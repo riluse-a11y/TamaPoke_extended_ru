@@ -1,6 +1,47 @@
 #include "pet.h"
 #include "dex.h"
 #include "audio.h"
+#include "sdmon.h"     // sdReady
+#include <SD_MMC.h>
+#include <string.h>
+
+// --- Backup del progreso en la microSD (sobrevive a un borrado total de flash) ---
+// El save principal vive en NVS (flash interna) y se pierde con un erase completo.
+// Aqui espejamos TODO el progreso a /tamasave.bin en la SD (que el flasheo no toca)
+// y lo restauramos si NVS aparece vacio. Mantener PetSdBlob en sync con save()/load().
+#define PET_SD_MAGIC 0x56535054UL  // 'TPSV'
+#define PET_SD_VERSION 1
+
+#pragma pack(push, 1)
+struct PetSdBlob {
+  uint32_t magic;
+  uint16_t version;
+  uint16_t size;
+  uint8_t fullness, joy, energy, hygiene, poops, weight;
+  uint8_t geneAtk, geneDef, geneSpe, trAtk, trDef, trSpe;
+  uint8_t berryKnown, shiny, eggShiny, starterPick, sleeping;
+  uint8_t eggTaps, careMistakes, lastEnd, bond, dexRewardMask, dailyGoalDone;
+  int16_t speciesId, eggTarget;
+  uint16_t streak, bestStreak, medals, totalMedals, lastMilestone;
+  uint16_t gameHi, strHi, catchHi, memoHi, cleanHi, typeHi;
+  uint16_t battleWins, battleLosses, battleStreak, bestBattleStreak;
+  uint32_t ageMinutes, lastSeenEpoch, lastCareDay, lastPetInteractMinute, dailyGoalDay;
+  uint8_t dexReg[19], dexShinyReg[19], dexCaught[19];
+  uint8_t dailyGoalType[DAILY_GOAL_COUNT], dailyGoalProgress[DAILY_GOAL_COUNT];
+  char nick[12];
+  uint32_t crc;
+};
+#pragma pack(pop)
+
+static uint32_t petCrc32(const uint8_t *p, size_t n) {
+  uint32_t crc = 0xFFFFFFFFUL;
+  for (size_t i = 0; i < n; i++) {
+    crc ^= p[i];
+    for (int k = 0; k < 8; k++)
+      crc = (crc >> 1) ^ (0xEDB88320UL & (uint32_t)(-(int32_t)(crc & 1)));
+  }
+  return ~crc;
+}
 
 void Pet::begin() {
   prefs.begin("tamapoke", false);
@@ -900,6 +941,91 @@ PetMood Pet::mood() const {
   return MOOD_HAPPY;
 }
 
+void Pet::saveToSd() {
+  if (!sdReady) return;
+  PetSdBlob b;
+  memset(&b, 0, sizeof(b));
+  b.magic = PET_SD_MAGIC; b.version = PET_SD_VERSION; b.size = sizeof(PetSdBlob);
+  b.fullness = fullness; b.joy = joy; b.energy = energy; b.hygiene = hygiene;
+  b.poops = poops; b.weight = weight;
+  b.geneAtk = geneAtk; b.geneDef = geneDef; b.geneSpe = geneSpe;
+  b.trAtk = trAtk; b.trDef = trDef; b.trSpe = trSpe;
+  b.berryKnown = berryKnown; b.shiny = shiny; b.eggShiny = eggShiny;
+  b.starterPick = starterPick; b.sleeping = sleeping;
+  b.eggTaps = eggTaps; b.careMistakes = careMistakes; b.lastEnd = lastEnd;
+  b.bond = bond; b.dexRewardMask = dexRewardMask; b.dailyGoalDone = dailyGoalDone;
+  b.speciesId = speciesId; b.eggTarget = eggTarget;
+  b.streak = streak; b.bestStreak = bestStreak; b.medals = medals;
+  b.totalMedals = totalMedals; b.lastMilestone = lastMilestone;
+  b.gameHi = gameHi; b.strHi = strHi; b.catchHi = catchHi;
+  b.memoHi = memoHi; b.cleanHi = cleanHi; b.typeHi = typeHi;
+  b.battleWins = battleWins; b.battleLosses = battleLosses;
+  b.battleStreak = battleStreak; b.bestBattleStreak = bestBattleStreak;
+  b.ageMinutes = ageMinutes; b.lastSeenEpoch = lastSeenEpoch;
+  b.lastCareDay = lastCareDay; b.lastPetInteractMinute = lastPetInteractMinute;
+  b.dailyGoalDay = dailyGoalDay;
+  memcpy(b.dexReg, dexReg, sizeof(dexReg));
+  memcpy(b.dexShinyReg, dexShinyReg, sizeof(dexShinyReg));
+  memcpy(b.dexCaught, dexCaught, sizeof(dexCaught));
+  memcpy(b.dailyGoalType, dailyGoalType, sizeof(dailyGoalType));
+  memcpy(b.dailyGoalProgress, dailyGoalProgress, sizeof(dailyGoalProgress));
+  strncpy(b.nick, nick, sizeof(b.nick)); b.nick[sizeof(b.nick) - 1] = 0;
+  b.crc = petCrc32((const uint8_t *)&b, sizeof(b) - sizeof(b.crc));
+  // escritura atomica: escribe a .tmp y renombra, para no corromper el backup
+  File f = SD_MMC.open("/tamasave.tmp", FILE_WRITE);
+  if (!f) return;
+  size_t w = f.write((const uint8_t *)&b, sizeof(b));
+  f.close();
+  if (w == sizeof(b)) {
+    SD_MMC.remove("/tamasave.bin");
+    SD_MMC.rename("/tamasave.tmp", "/tamasave.bin");
+  } else {
+    SD_MMC.remove("/tamasave.tmp");
+  }
+}
+
+bool Pet::restoreFromSd() {
+  if (!sdReady) return false;
+  File f = SD_MMC.open("/tamasave.bin", FILE_READ);
+  if (!f) return false;
+  PetSdBlob b;
+  if (f.size() != sizeof(b)) { f.close(); return false; }
+  size_t r = f.read((uint8_t *)&b, sizeof(b));
+  f.close();
+  if (r != sizeof(b)) return false;
+  if (b.magic != PET_SD_MAGIC || b.version != PET_SD_VERSION || b.size != sizeof(b)) return false;
+  if (petCrc32((const uint8_t *)&b, sizeof(b) - sizeof(b.crc)) != b.crc) return false;
+  fullness = b.fullness; joy = b.joy; energy = b.energy; hygiene = b.hygiene;
+  poops = b.poops; weight = b.weight;
+  geneAtk = b.geneAtk; geneDef = b.geneDef; geneSpe = b.geneSpe;
+  trAtk = b.trAtk; trDef = b.trDef; trSpe = b.trSpe;
+  berryKnown = b.berryKnown; shiny = b.shiny; eggShiny = b.eggShiny;
+  starterPick = b.starterPick; sleeping = b.sleeping;
+  eggTaps = b.eggTaps; careMistakes = b.careMistakes; lastEnd = b.lastEnd;
+  bond = b.bond; dexRewardMask = b.dexRewardMask; dailyGoalDone = b.dailyGoalDone;
+  speciesId = b.speciesId; eggTarget = b.eggTarget;
+  streak = b.streak; bestStreak = b.bestStreak; medals = b.medals;
+  totalMedals = b.totalMedals; lastMilestone = b.lastMilestone;
+  gameHi = b.gameHi; strHi = b.strHi; catchHi = b.catchHi;
+  memoHi = b.memoHi; cleanHi = b.cleanHi; typeHi = b.typeHi;
+  battleWins = b.battleWins; battleLosses = b.battleLosses;
+  battleStreak = b.battleStreak; bestBattleStreak = b.bestBattleStreak;
+  ageMinutes = b.ageMinutes; lastSeenEpoch = b.lastSeenEpoch;
+  lastCareDay = b.lastCareDay; lastPetInteractMinute = b.lastPetInteractMinute;
+  dailyGoalDay = b.dailyGoalDay;
+  memcpy(dexReg, b.dexReg, sizeof(dexReg));
+  memcpy(dexShinyReg, b.dexShinyReg, sizeof(dexShinyReg));
+  memcpy(dexCaught, b.dexCaught, sizeof(dexCaught));
+  memcpy(dailyGoalType, b.dailyGoalType, sizeof(dailyGoalType));
+  memcpy(dailyGoalProgress, b.dailyGoalProgress, sizeof(dailyGoalProgress));
+  strncpy(nick, b.nick, sizeof(nick)); nick[sizeof(nick) - 1] = 0;
+  if (speciesId >= 1) registerSpecies(speciesId);
+  saveLoadedFromNvs = true;
+  saveCreatedThisBoot = false;
+  save();  // vuelca lo restaurado tambien a NVS (save() re-espeja a la SD)
+  return true;
+}
+
 void Pet::save() {
   ticksSinceSave = 0;
   pendingSave = false;
@@ -954,6 +1080,7 @@ void Pet::save() {
   prefs.putBytes("dgprog", dailyGoalProgress, sizeof(dailyGoalProgress));
   prefs.putUChar("dgdone", dailyGoalDone);
   prefs.putString("nick", nick);
+  saveToSd();  // espeja el progreso a la microSD (sobrevive a un erase de flash)
 }
 
 void Pet::load() {

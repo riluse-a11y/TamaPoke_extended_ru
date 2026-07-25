@@ -83,6 +83,7 @@ uint8_t boxPage = 0;
 uint8_t boxSort = 0;          // 0 dex, 1 tipo, 2 criados primero
 bool clockOpen = false;       // pantalla de ajuste de hora (deslizar abajo)
 int clockH = 12, clockM = 0;  // hora en edicion
+uint32_t sdRestoreArmUntil = 0;  // "Restaurar de SD": segundo toque para confirmar (fork RU)
 bool powerSave = false;       // ahorro opcional: off por defecto
 bool helpOpen = false;
 uint8_t helpPage = 0;
@@ -356,6 +357,14 @@ void setup() {
                 pet.saveLoadedFromNvs ? "loaded" : "created",
                 pet.speciesId, pet.level(), pet.battleWins, pet.battleLosses, pet.battleStreak);
   sdBegin();
+  // Backup del progreso en la microSD (sobrevive a un erase total de la flash).
+  // Si NVS aparece vacio (recien borrado) pero hay backup en la SD, lo restaura.
+  // Si NVS tenia progreso, asegura que el backup de la SD refleje el estado actual.
+  if (pet.saveCreatedThisBoot) {
+    if (pet.restoreFromSd()) Serial.println("SAVE restaurado desde microSD");
+  } else {
+    pet.saveToSd();
+  }
   thumbs.load();
 
   // reloj real: aplica el tiempo que estuvo apagado
@@ -3253,6 +3262,24 @@ void renderClock() {
   else snprintf(petLine, sizeof(petLine), "#%d LV%u", pet.speciesId, pet.level());
   drawStatusLine(390, "PET", petLine, UI_INK);
 
+  // Backup en la microSD (fork RU): guardar ahora / restaurar (dos toques).
+  bool sdArmed = sdRestoreArmUntil && millis() < sdRestoreArmUntil;
+  gfx->fillRoundRect(250, 330, 150, 28, 8, sdReady ? UI_WHITE : UI_TRACK);
+  gfx->drawRoundRect(250, 330, 150, 28, 8, UI_INK);
+  gfx->setTextColor(UI_INK);
+  gfx->setTextSize(1);
+  const char *svL = (gLang == LANG_RU) ? ruConv("СОХРАНИТЬ НА SD") : "SAVE TO SD";
+  gfx->setCursor(250 + (150 - (int)strlen(svL) * 6) / 2, 340);
+  gfx->print(svL);
+  gfx->fillRoundRect(250, 362, 150, 28, 8, sdArmed ? UI_BAR_WARN : UI_WHITE);
+  gfx->drawRoundRect(250, 362, 150, 28, 8, UI_INK);
+  gfx->setTextColor(sdArmed ? UI_BG_DAY : UI_INK);
+  gfx->setTextSize(1);
+  const char *rsL = sdArmed ? ((gLang == LANG_RU) ? ruConv("ТОЧНО? ЖМИ ЕЩЕ") : "SURE? TAP AGAIN")
+                            : ((gLang == LANG_RU) ? ruConv("ВОССТАНОВИТЬ С SD") : "RESTORE FROM SD");
+  gfx->setCursor(250 + (150 - (int)strlen(rsL) * 6) / 2, 372);
+  gfx->print(rsL);
+
   gfx->fillRoundRect(96, 404, 110, 40, 13, UI_WHITE);
   gfx->drawRoundRect(96, 404, 110, 40, 13, UI_INK);
   gfx->setTextColor(UI_INK);
@@ -3297,6 +3324,32 @@ void clockTap(int16_t x, int16_t y) {
       sfxPlay(SFX_TAP);
       return;
     }
+  }
+  // backup en la microSD (fork RU)
+  if (x >= 250 && x <= 400 && y >= 330 && y <= 358) {  // Guardar en SD
+    sdRestoreArmUntil = 0;
+    if (sdReady) { pet.saveToSd(); if (audioEnabled()) sfxPlay(SFX_LEVEL); }
+    else sfxPlay(SFX_DENY);
+    clockDirty = true;
+    return;
+  }
+  if (x >= 250 && x <= 400 && y >= 362 && y <= 390) {  // Restaurar de SD (dos toques)
+    if (!sdReady) { sfxPlay(SFX_DENY); return; }
+    if (sdRestoreArmUntil && millis() < sdRestoreArmUntil) {
+      sdRestoreArmUntil = 0;
+      if (pet.restoreFromSd()) {  // sobreescribe el progreso actual con el de la SD
+        if (audioEnabled()) sfxPlay(SFX_MEDAL);
+        clockOpen = false; markUiDirty(); lockTouchBrief();
+      } else {
+        sfxPlay(SFX_DENY);
+        clockDirty = true;
+      }
+    } else {
+      sdRestoreArmUntil = millis() + 4000;  // arma la confirmacion
+      sfxPlay(SFX_TAP);
+      clockDirty = true;
+    }
+    return;
   }
   if (y >= 404 && y <= 444 && x >= 96 && x <= 206) { openHelp(); return; }
   if (y >= 404 && y <= 444 && x >= 230 && x <= 386) { applyClock(); return; }

@@ -118,6 +118,8 @@ public:
 
   void begin();                 // carga estado de NVS (o crea el primer huevo)
   void update(uint32_t nowMs);  // llamar en cada loop()
+  void saveToSd();              // espeja el progreso a /tamasave.bin en la microSD (backup)
+  bool restoreFromSd();         // restaura el progreso desde la microSD (llamar tras sdBegin)
 
   // Acciones (botones tactiles)
   void feed();              // baya roja (compatibilidad)
