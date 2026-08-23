@@ -2,7 +2,7 @@
 
 [![Прошить в браузере](https://img.shields.io/badge/%D0%BF%D1%80%D0%BE%D1%88%D0%B8%D1%82%D1%8C-%D0%B2%20%D0%B1%D1%80%D0%B0%D1%83%D0%B7%D0%B5%D1%80%D0%B5-FF6B00?logo=googlechrome&logoColor=white)](https://riluse-a11y.github.io/TamaPoke_extended_ru/web/)
 ![Плата](https://img.shields.io/badge/%D0%BF%D0%BB%D0%B0%D1%82%D0%B0-ESP32--S3%20round%20AMOLED-E7352C?logo=espressif&logoColor=white)
-![Прошивка](https://img.shields.io/badge/%D0%BF%D1%80%D0%BE%D1%88%D0%B8%D0%B2%D0%BA%D0%B0-v1.27.4--ru-8A2BE2)
+![Прошивка](https://img.shields.io/badge/%D0%BF%D1%80%D0%BE%D1%88%D0%B8%D0%B2%D0%BA%D0%B0-v1.32.2--ru-8A2BE2)
 ![Код](https://img.shields.io/badge/%D0%BA%D0%BE%D0%B4-MIT-blue)
 ![Языки](https://img.shields.io/badge/%D1%8F%D0%B7%D1%8B%D0%BA%D0%B8-7-FFCB05)
 

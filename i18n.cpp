@@ -1,4 +1,6 @@
 #include "i18n.h"
+#include <string.h>
+#include <stdlib.h>
 #include "dex.h"
 #include "pet.h"        // MED_COUNT
 #include <Preferences.h>
@@ -57,6 +59,15 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "META DEX %u", "BONUS DEX", "CONOCIDOS %u/151",
     "DEX", "TIPO", "CRIADO", "%u/%u",
     "CERCA!",
+    "EXPEDICION", "15 MIN", "30 MIN", "60 MIN", "VUELVE EN %um", "LISTO!", "RUTA", "BOLSA",
+    "RECOGER", "MOCHILA", "MOCHILA LLENA", "FALTA ENE %u",
+    "SNACK RUTA", "TONICO ENERGIA", "KIT CUIDADO", "FICHA ENTRENO", "HALLADO: %s",
+    "ATQ", "DEF", "VEL", "AL MAX",
+    "COLECCION", "MARCO %u/%u", "MARCO NUEVO!",
+    "ENTRENADOR", "EXPLORADOR", "COLECCIONISTA", "INVESTIGADOR", "MAESTRO", "COMPLETO",
+    "MIRA LA SECUENCIA", "TU TURNO %u/%u", "ERA ESTE!",
+    "JUGAR", "Nv.%u", "R%u", "C:%u A:%u", "NUEVO", "FLASH/NO",
+    "BUENOS DIAS",
   },
   // ---------------- EN ----------------
   {
@@ -107,6 +118,15 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "DEX GOAL %u", "DEX REWARD", "KNOWN %u/151",
     "DEX", "TYPE", "RAISED", "%u/%u",
     "CLOSE!",
+    "EXPEDITION", "15 MIN", "30 MIN", "60 MIN", "BACK IN %um", "READY!", "TOUR", "BAG",
+    "CLAIM", "INVENTORY", "INVENTORY FULL", "NEED ENE %u",
+    "TRAIL SNACK", "ENERGY TONIC", "CARE KIT", "TRAIN TOKEN", "FOUND: %s",
+    "ATK", "DEF", "SPD", "MAXED",
+    "COLLECTION", "FRAME %u/%u", "NEW FRAME!",
+    "TRAINER", "SCOUT", "COLLECTOR", "RESEARCHER", "MASTER", "COMPLETE",
+    "WATCH THE SEQUENCE", "YOUR TURN %u/%u", "THIS ONE!",
+    "PLAY", "Lv.%u", "R%u", "R:%u C:%u", "NEW", "FLASH/NO",
+    "GOOD MORN.",
   },
   // ---------------- FR ----------------
   {
@@ -157,6 +177,15 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "BUT DEX %u", "BONUS DEX", "CONNUS %u/151",
     "DEX", "TYPE", "ELEVE", "%u/%u",
     "PRESQUE!",
+    "EXPEDITION", "15 MIN", "30 MIN", "60 MIN", "RETOUR %um", "PRET!", "TOUR", "SAC",
+    "PRENDRE", "SAC", "SAC PLEIN", "ENE %u REQUIS",
+    "SNACK RANDO", "TONIC ENERGIE", "KIT SOIN", "JETON TRAIN", "TROUVE: %s",
+    "ATQ", "DEF", "VIT", "MAX",
+    "COLLECTION", "CADRE %u/%u", "NOUVEAU CADRE!",
+    "DRESSEUR", "ECLAIREUR", "COLLECTIONNEUR", "CHERCHEUR", "MAITRE", "COMPLET",
+    "REGARDE LA SUITE", "A TOI %u/%u", "C'ETAIT LUI!",
+    "JOUER", "Niv.%u", "M%u", "E:%u C:%u", "NOUVEAU", "FLASH/NON",
+    "BON MATIN",
   },
   // ---------------- DE ----------------
   {
@@ -207,6 +236,15 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "DEX ZIEL %u", "DEX BONUS", "BEKANNT %u/151",
     "DEX", "TYP", "AUFZ.", "%u/%u",
     "KNAPP!",
+    "EXPEDITION", "15 MIN", "30 MIN", "60 MIN", "ZURUECK %um", "BEREIT!", "TOUR", "INV",
+    "EINSAMMELN", "INVENTAR", "INVENTAR VOLL", "ENE %u NOETIG",
+    "WEGE-SNACK", "ENERGIE-TONIC", "PFLEGE-SET", "TRAINING-JETON", "FUND: %s",
+    "ANG", "VER", "INI", "MAX",
+    "SAMMLUNG", "RAHMEN %u/%u", "NEUER RAHMEN!",
+    "TRAINER", "SCOUT", "SAMMLER", "FORSCHER", "MEISTER", "KOMPLETT",
+    "MERKE DIR DIE FOLGE", "DEINE REIHE %u/%u", "DAS WAR RICHTIG!",
+    "SPIELEN", "Lv.%u", "R%u", "A:%u G:%u", "NEU", "FLASH/NEIN",
+    "GUTEN MORGEN",
   },
   // ---------------- IT ----------------
   {
@@ -257,6 +295,15 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "OBIETTIVO DEX %u", "BONUS DEX", "VISTI %u/151",
     "DEX", "TIPO", "ALLEV.", "%u/%u",
     "QUASI!",
+    "SPEDIZIONE", "15 MIN", "30 MIN", "60 MIN", "TORNA %um", "PRONTA!", "TOUR", "BORSA",
+    "RITIRA", "ZAINO", "ZAINO PIENO", "SERVE ENE %u",
+    "SNACK VIAGGIO", "TONICO ENERGIA", "KIT CURA", "GETTONE ALLEN.", "TROVATO: %s",
+    "ATT", "DIF", "VEL", "MAX",
+    "COLLEZIONE", "CORNICE %u/%u", "NUOVA CORNICE!",
+    "ALLENATORE", "ESPLORATORE", "COLLEZIONISTA", "RICERCATORE", "MAESTRO", "COMPLETA",
+    "GUARDA LA SEQUENZA", "TOCCA A TE %u/%u", "ERA QUESTO!",
+    "GIOCA", "Lv.%u", "T%u", "A:%u P:%u", "NUOVO", "FLASH/NO",
+    "BUONGIORNO",
   },
   // ---------------- PT ----------------
   {
@@ -307,6 +354,15 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "META DEX %u", "BONUS DEX", "CONHECIDOS %u/151",
     "DEX", "TIPO", "CRIADO", "%u/%u",
     "PERTO!",
+    "EXPEDICAO", "15 MIN", "30 MIN", "60 MIN", "VOLTA EM %um", "PRONTO!", "TOUR", "BOLSA",
+    "RECOLHER", "MOCHILA", "MOCHILA CHEIA", "FALTA ENE %u",
+    "SNACK TRILHA", "TONICO ENERGIA", "KIT CUIDADO", "FICHA TREINO", "ACHADO: %s",
+    "ATQ", "DEF", "VEL", "MAX",
+    "COLECAO", "MOLDURA %u/%u", "NOVA MOLDURA!",
+    "TREINADOR", "EXPLORADOR", "COLECIONADOR", "PESQUISADOR", "MESTRE", "COMPLETO",
+    "VEJA A SEQUENCIA", "SUA VEZ %u/%u", "ERA ESTE!",
+    "JOGAR", "Niv.%u", "R%u", "C:%u A:%u", "NOVO", "FLASH/NAO",
+    "BOM DIA",
   },
   // ---------------- RU ----------------
   {
@@ -354,7 +410,17 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "ПОЙМАНО %u/151", "РАД!", "СВЯЗЬ +1", "ЖДИ",
     "УТРО", "ДЕНЬ", "ВЕЧЕР", "НОЧЬ",
     "ЦЕЛЬ ДЕКС %u", "НАГРАДА ДЕКС", "ИЗВЕСТНО %u/151", "ДЕКС",
-    "ТИП", "ВЫРАЩ.", "%u/%u", "БЛИЗКО!"
+    "ТИП", "ВЫРАЩ.", "%u/%u", "БЛИЗКО!",
+    "ЭКСПЕДИЦИЯ", "15 МИН", "30 МИН", "60 МИН",
+    "ВЕРНЕТСЯ %uм", "ГОТОВО!", "ПОХОД", "СУМКА",
+    "ЗАБРАТЬ", "ИНВЕНТАРЬ", "СУМКА ПОЛНА", "НУЖНО ЭНР %u",
+    "ПЕРЕКУС", "ТОНИК СИЛ", "НАБОР УХОДА", "ЖЕТОН ТРЕН.",
+    "НАЙДЕНО: %s", "АТК", "ЗАЩ", "СКР",
+    "МАКСИМУМ", "КОЛЛЕКЦИЯ", "РАМКА %u/%u", "НОВАЯ РАМКА!",
+    "ТРЕНЕР", "СКАУТ", "КОЛЛЕКЦИОНЕР", "ИССЛЕДОВАТЕЛЬ",
+    "МАСТЕР", "ЗАВЕРШЕНО", "СМОТРИ ПОРЯДОК", "ТВОЙ ХОД %u/%u",
+    "ВОТ ЭТОТ!", "ИГРА", "Ур.%u", "Р%u",
+    "В:%u П:%u", "НОВЫЙ", "ФЛЕШ/НЕТ", "ДОБР.УТРО"
   }
 };
 
@@ -409,9 +475,9 @@ static const char *const MED_DSC[LANG_COUNT][MED_COUNT] = {
 // ---- RU: conversion UTF-8 -> CP1251 -------------------------------------
 // Las cadenas rusas se guardan en UTF-8 (legibles en el repo) y se convierten
 // una sola vez a CP1251, que es lo que dibuja la fuente 5x7 parcheada
-// (cirilico en 0xC0-0xFF). Ё/ё se aproximan con Е/е (no hay glifo).
+// (cirilico en 0xC0-0xFF). Yo/yo se aproximan con E/e (no hay glifo).
 static char *utf8ToCp1251(const char *s) {
-  char *out = (char *)malloc(strlen(s) + 1);  // CP1251 nunca es mas largo
+  char *out = (char *)malloc(strlen(s) + 1);
   char *o = out;
   const uint8_t *p = (const uint8_t *)s;
   while (*p) {
@@ -426,9 +492,9 @@ static char *utf8ToCp1251(const char *s) {
     } else {
       p++;
     }
-    if (cp >= 0x0410 && cp <= 0x044F) *o++ = (char)(0xC0 + (cp - 0x0410));  // А..я
-    else if (cp == 0x0401) *o++ = (char)0xC5;  // Ё -> Е
-    else if (cp == 0x0451) *o++ = (char)0xE5;  // ё -> е
+    if (cp >= 0x0410 && cp <= 0x044F) *o++ = (char)(0xC0 + (cp - 0x0410));
+    else if (cp == 0x0401) *o++ = (char)0xC5;
+    else if (cp == 0x0451) *o++ = (char)0xE5;
     else *o++ = '?';
   }
   *o = 0;
@@ -438,9 +504,7 @@ static const char *ruCached(const char *utf8, char **slot) {
   if (!*slot) *slot = utf8ToCp1251(utf8);
   return *slot;
 }
-
-// Convierte cualquier literal UTF-8 a CP1251 con cache por puntero. Para cadenas
-// RU que se dibujan directamente (tipos, ayuda) y no pasan por T().
+// Convierte cualquier literal UTF-8 a CP1251 con cache por puntero (tipos, ayuda).
 const char *ruConv(const char *utf8) {
   static const char *keys[128];
   static char *vals[128];
@@ -448,11 +512,11 @@ const char *ruConv(const char *utf8) {
   for (int i = 0; i < n; i++)
     if (keys[i] == utf8) return vals[i];
   if (n < 128) { keys[n] = utf8; vals[n] = utf8ToCp1251(utf8); return vals[n++]; }
-  return utf8ToCp1251(utf8);  // overflow improbable: sin cache
+  return utf8ToCp1251(utf8);
 }
 static char *ruStr[STR_COUNT];
 static char *ruMedN[MED_COUNT], *ruMedL[MED_COUNT], *ruMedD[MED_COUNT];
-static char *ruName[DEX_COUNT + 1];  // nombres RU (UTF-8 -> CP1251, cacheados)
+static char *ruName[DEX_COUNT + 1];
 
 const char *T(StrId id) {
   if (gLang == LANG_RU) return ruCached(STRINGS[LANG_RU][id], &ruStr[id]);
@@ -468,7 +532,7 @@ const char *dexName(int16_t dex) {
   return DEX_NAMES[lang][dex];
 }
 const char *medalName(int i)  { if (gLang==LANG_RU) return ruCached(MED_NAME[LANG_RU][i], &ruMedN[i]); return MED_NAME[gLang][i]; }
-const char *medalLabel(int i) { if (gLang==LANG_RU) return ruCached(MED_LBL[LANG_RU][i], &ruMedL[i]); return MED_LBL[gLang][i]; }
+const char *medalLabel(int i)  { if (gLang==LANG_RU) return ruCached(MED_LBL[LANG_RU][i], &ruMedL[i]); return MED_LBL[gLang][i]; }
 const char *medalDesc(int i)  { if (gLang==LANG_RU) return ruCached(MED_DSC[LANG_RU][i], &ruMedD[i]); return MED_DSC[gLang][i]; }
 
 void loadLang() {

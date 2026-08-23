@@ -3,6 +3,8 @@
 
 // Idiomas soportados. La fuente del firmware no tiene acentos: ambos textos van
 // sin tildes ni enes (igual que ya iba el espanol).
+// RU: las cadenas rusas van en UTF-8 en el codigo y se convierten a CP1251 en
+// tiempo de ejecucion (la fuente parcheada tiene el cirilico en 0xC0-0xFF).
 enum Lang : uint8_t { LANG_ES = 0, LANG_EN, LANG_FR, LANG_DE, LANG_IT, LANG_PT, LANG_RU, LANG_COUNT };
 #define LANG_DEFAULT LANG_RU  // idioma por defecto: ruso (fork RU)
 
@@ -75,6 +77,17 @@ enum StrId : uint8_t {
   S_DEX_GOAL_FMT, S_DEX_REWARD, S_KNOWN_FMT,
   S_SORT_DEX, S_SORT_TYPE, S_SORT_RAISED, S_PAGE_FMT,
   S_CLOSE_CHANCE,
+  S_EXPEDITION, S_EXP_15, S_EXP_30, S_EXP_60, S_EXP_IN_FMT, S_EXP_READY, S_EXP_HUD_TOUR, S_EXP_HUD_BAG,
+  S_EXP_CLAIM, S_INVENTORY, S_INV_FULL, S_NEED_ENE_FMT,
+  S_ITEM_SNACK, S_ITEM_ENERGY, S_ITEM_CARE, S_ITEM_TRAIN, S_FOUND_ITEM_FMT,
+  S_TRAIN_ATK, S_TRAIN_DEF, S_TRAIN_SPE, S_ITEM_MAXED,
+  S_COLLECTION, S_FRAME_FMT, S_NEW_FRAME,
+  S_RANK_TRAINER, S_RANK_SCOUT, S_RANK_COLLECTOR, S_RANK_RESEARCHER, S_RANK_MASTER, S_RANK_COMPLETE,
+  S_MEMO_WATCH, S_MEMO_TURN_FMT, S_MEMO_WRONG,
+  // kurze UI-Texte, die vorher als englische Literale im Sketch standen
+  S_PLAY, S_LEVEL_SHORT_FMT, S_ROUND_SHORT_FMT, S_RAISED_CAUGHT_FMT,
+  S_STATUS_NEW, S_STATUS_FLASH_NO,
+  S_GOOD_MORNING,
   STR_COUNT
 };
 
