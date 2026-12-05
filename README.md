@@ -96,6 +96,27 @@ microSD.
 
 Альтернатива для сборки из исходников — PlatformIO, см. ниже.
 
+### Ручная прошивка через esptool
+
+Если инсталлер недоступен, те же четыре части можно залить с компьютера:
+
+```powershell
+python "$env:USERPROFILE\.platformio\packages\tool-esptoolpy\esptool.py" --port COM3 --baud 921600 write-flash `
+  0x0    .pio\build\tamapoke-ru\bootloader.bin `
+  0x8000 .pio\build\tamapoke-ru\partitions.bin `
+  0xE000 "$env:USERPROFILE\.platformio\packages\framework-arduinoespressif32\tools\partitions\boot_app0.bin" `
+  0x10000 .pio\build\tamapoke-ru\firmware.bin
+```
+
+⚠️ **Не добавляйте** `--flash-mode`/`--flash-freq`/`--flash-size`: эти флаги
+переписывают заголовки образов во флеше, и плата уходит в цикл
+перезагрузок (`rst:0x7 TG0WDT_SYS_RST`, экран не запускается). Правильно —
+давать esptool взять параметры из самих `.bin`, как это делает ESP Web Tools.
+Если уже поймали цикл — перепрошейте той же командой без этих флагов.
+
+Если esptool падает с `UnicodeEncodeError` на прогресс-баре, задайте в
+консоли `$env:PYTHONUTF8='1'` перед запуском.
+
 ## Сборка (PlatformIO)
 
 Окружение `tamapoke-ru` использует форк платформы pioarduino
