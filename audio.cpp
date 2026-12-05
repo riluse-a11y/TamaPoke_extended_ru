@@ -1,5 +1,6 @@
 #include "audio.h"
 #include "species_chirp.h"
+#include "dex.h"
 #include "pin_config.h"
 #include <Arduino.h>
 #include <Wire.h>
@@ -28,7 +29,7 @@ static uint32_t gLastChirpAt = 0;
 enum AudioEventKind : uint8_t { AUDIO_EVENT_SFX = 0, AUDIO_EVENT_CHIRP };
 struct AudioEvent {
   uint8_t kind;
-  uint8_t value;
+  uint16_t value;
 };
 
 // ---- I2C del códec ----
@@ -270,7 +271,7 @@ static void playTone(const Note &note) {
   }
 }
 
-static void playSpeciesChirp(uint8_t dex) {
+static void playSpeciesChirp(uint16_t dex) {
   SpeciesChirpProfile profile{};
   if (!speciesChirpProfile(dex, &profile)) return;
   for (uint8_t i = 0; i < profile.count; i++) {
@@ -287,7 +288,7 @@ static void audioTask(void *) {
   for (;;) {
     if (!xQueueReceive(gQ, &event, portMAX_DELAY) || !gReady) continue;
     bool isSfx = event.kind == AUDIO_EVENT_SFX && event.value < SFX_COUNT;
-    bool isChirp = event.kind == AUDIO_EVENT_CHIRP && event.value >= 1 && event.value <= 151 && gMode >= SOUND_MED;
+    bool isChirp = event.kind == AUDIO_EVENT_CHIRP && event.value >= 1 && event.value <= DEX_COUNT && gMode >= SOUND_MED;
     if (isSfx && gMode < SFX_MIN_MODE[event.value]) continue;
     if (isSfx || isChirp) {
       gBusy = true;
@@ -375,11 +376,11 @@ bool audioBusy() {
 }
 
 void speciesChirpPlay(int16_t dex, bool force) {
-  if (!gReady || !gQ || gMode < SOUND_MED || dex < 1 || dex > 151) return;
+  if (!gReady || !gQ || gMode < SOUND_MED || dex < 1 || dex > DEX_COUNT) return;
   uint32_t now = millis();
   uint32_t cooldown = force ? 220UL : 800UL;
   if (gLastChirpAt && now - gLastChirpAt < cooldown) return;
   gLastChirpAt = now;
-  AudioEvent event = { AUDIO_EVENT_CHIRP, (uint8_t)dex };
+  AudioEvent event = { AUDIO_EVENT_CHIRP, (uint16_t)dex };
   xQueueSend(gQ, &event, gMode == SOUND_FULL ? pdMS_TO_TICKS(28) : 0);
 }

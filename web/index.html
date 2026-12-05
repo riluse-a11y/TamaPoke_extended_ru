@@ -36,9 +36,9 @@
 <body>
 <div class="wrap">
   <h1>🐢 TamaPoke Extended RU</h1>
-  <p class="sub">Тамагочи со 151 покемоном для Waveshare ESP32-S3-Touch-AMOLED-1.75.
-     Расширенная версия (бои, коллекция, ежедневные цели) с полным русским переводом —
-     интерфейс и имена покемонов. Прошивается прямо из браузера, без Arduino.</p>
+  <p class="sub">Тамагочи с 386 покемонами (Канто, Джото, Хоэнн) для Waveshare ESP32-S3-Touch-AMOLED-1.75.
+     Расширенная версия (бои, коллекция, ежедневные цели, счётчик шагов, экспедиции) с полным русским
+     переводом — интерфейс и имена покемонов. Прошивается прямо из браузера, без Arduino.</p>
 
   <p class="unsupported" id="unsupported">
     ⚠️ Ваш браузер не поддерживает Web Serial. Используйте <b>Chrome</b> или <b>Edge</b> на компьютере.
@@ -47,7 +47,7 @@
   <h2><span class="num">1</span>Прошейте плату</h2>
   <div class="step">
     <p>Подключите плату по USB и нажмите «Установить». Выберите порт и подождите.</p>
-    <esp-web-install-button manifest="manifest.json?v=1.32.2-ru-2026-12-05">
+    <esp-web-install-button manifest="manifest.json?v=1.36.2-ru-2026-12-05">
       <button slot="activate">⚡ Установить TamaPoke</button>
       <span slot="unsupported">Браузер не поддерживается (используйте Chrome/Edge).</span>
       <span slot="not-allowed">Нужен HTTPS.</span>
@@ -55,17 +55,19 @@
     <p class="note">🔄 <b>Обновляетесь? Устанавливайте <u>без</u> стирания</b>, чтобы сохранить
        питомца — обновление шьёт только части прошивки и не трогает область сохранения.
        Только полное <b>стирание (Erase)</b> удаляет питомца. Новая плата? Можно стирать смело.</p>
-    <p class="note">📦 <b>1.32.2-ru</b>, сборка от 05.12.2026: экспедиции и инвентарь, рамки
-       коллекции, шаги и покачивание по IMU, утреннее приветствие, бэкап сейва на microSD.</p>
+    <p class="note">📦 <b>1.36.2-ru</b>, сборка от 05.12.2026: Gen 2 и Gen 3 (386 видов), выбор
+       региона и стартера, счётчик шагов и тропа, экспедиции Хоэнна, фильтры Покедекса,
+       бэкап сейва на microSD.</p>
   </div>
 
   <h2><span class="num">2</span>Загрузите спрайты на microSD</h2>
   <div class="step">
     <p>Вставьте microSD в плату (отформатируется сама). Нажмите <b>Подключить плату</b>,
        затем <b>Загрузить спрайты</b>: они скачаются и скопируются по USB автоматически
-       (~40 МБ, несколько минут). Не вынимайте карту.</p>
+       (~110 МБ в двух пакетах, несколько минут). Не вынимайте карту.</p>
     <p class="note">Сначала закройте окно установки из шага 1 (порт может использовать
-       только одна программа).</p>
+       только одна программа). Второй пакет обязателен: без него у покемонов №252–386
+       не будет спрайтов, а в Покедексе — миниатюр.</p>
     <div class="row">
       <button id="connect">🔌 Подключить плату</button>
       <button id="auto" disabled>⬇️ Загрузить спрайты</button>
@@ -77,10 +79,18 @@
   </div>
 
   <h2>Как играть</h2>
-  <p>Заботьтесь о яйце, пока не вылупится; кормите, играйте, тренируйте и соберите всех.
+  <p>При первом запуске выберите <b>регион</b> (Канто / Джото / Хоэнн) и стартового покемона.
+     Дальше — заботьтесь о яйце, кормите, играйте, тренируйте и собирайте всех 386.
      Тап по существу — погладить; свайп — Покедекс (вбок), карточка характеристик (вверх),
      часы (вниз); кнопка PWR выключает экран (коротко) или всё устройство (долго).
-     Подробнее — в <a href="https://github.com/riluse-a11y/TamaPoke_extended_ru" target="_blank">репозитории</a>.</p>
+     Прогресс сохраняется в NVS и дублируется на microSD (<code>/tamasave.bin</code>):
+     полное стирание прошивки питомца не убивает. Подробнее — в
+     <a href="https://github.com/riluse-a11y/TamaPoke_extended_ru" target="_blank">репозитории</a>.</p>
+
+  <p class="note">Что нового в 1.36.2: покемоны №152–386 (Джото и Хоэнн), выбор региона,
+     счётчик шагов с ежедневными наградами и рангами тропы, экспедиции Хоэнна (побережье,
+     вулкан, лес, три печати), фильтры Покедекса, медаль «Исследователь Хоэнна»,
+     бэкап сейва на microSD.</p>
 
   <p class="note">Русский перевод расширенной версии
      <a href="https://github.com/ShadowEnemyx/TamaPoke" target="_blank">TamaPoke (expanded)</a>.
@@ -156,11 +166,11 @@ async function sendAll(items) {
   const fill = bar.firstElementChild;
   let done = 0, fail = 0;
   for (const it of items) {
-    if (!await sendOne(it.name, it.data)) { log('   failed ' + it.name); fail++; }
+    if (!await sendOne(it.name, it.data)) { log('   не удалось: ' + it.name); fail++; }
     done++;
     fill.style.width = (done / items.length * 100) + '%';
   }
-  log(`Done (${done - fail}/${items.length}). Restart the board (PWR button).`);
+  log(`Готово (${done - fail}/${items.length}). Перезагрузите плату кнопкой PWR.`);
 }
 
 document.getElementById('connect').onclick = async () => {
@@ -170,33 +180,42 @@ document.getElementById('connect').onclick = async () => {
     reader = port.readable.getReader();
     writer = port.writable.getWriter();
     lineBuf = '';
-    log('Connected. Press "Load sprites".');
+    log('Плата подключена. Нажмите «Загрузить спрайты».');
     document.getElementById('auto').disabled = false;
     document.getElementById('files').disabled = false;
     document.getElementById('connect').disabled = true;
-  } catch (e) { log('Could not connect: ' + e.message); }
+  } catch (e) { log('Не удалось подключиться: ' + e.message); }
 };
 
+// Packs served from the same origin (GitHub Pages) -> no CORS trouble.
+// The Gen-3 pack goes last: it also carries the complete 386-entry thumbnail file.
+const SPRITE_PAKS = ['sprites.pak', 'sprites-gen3-update.pak'];
+
 document.getElementById('auto').onclick = async () => {
-  if (!writer) { log('Connect the board first.'); return; }
+  if (!writer) { log('Сначала подключите плату.'); return; }
   document.getElementById('auto').disabled = true;
-  log('Downloading sprite bundle (~58 MB)...');
-  let items;
-  try {
-    // sprites.pak servido desde el mismo origen (GitHub Pages) -> sin lios de CORS
-    const resp = await fetch('sprites.pak');
-    if (!resp.ok) throw new Error('HTTP ' + resp.status);
-    items = parsePak(await resp.arrayBuffer());
-  } catch (e) { log('Could not download sprites.pak: ' + e.message); return; }
-  log(`${items.length} sprites. Sending over USB...`);
-  await sendAll(items);
+  for (const pak of SPRITE_PAKS) {
+    log(`Скачиваю ${pak}...`);
+    let items;
+    try {
+      const resp = await fetch(pak);
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      items = parsePak(await resp.arrayBuffer());
+    } catch (e) {
+      log(`Не удалось скачать ${pak}: ` + e.message);
+      document.getElementById('auto').disabled = false;
+      return;
+    }
+    log(`${pak}: ${items.length} файлов. Отправляю по USB...`);
+    await sendAll(items);
+  }
 };
 
 document.getElementById('files').onchange = async (ev) => {
   const files = [...ev.target.files];
   const items = [];
   for (const f of files) items.push({ name: 'mons/' + f.name, data: new Uint8Array(await f.arrayBuffer()) });
-  log(`${items.length} files. Sending...`);
+  log(`${items.length} файлов. Отправляю...`);
   await sendAll(items);
 };
 </script>

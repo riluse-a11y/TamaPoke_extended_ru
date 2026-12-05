@@ -1,75 +1,81 @@
-# TamaPoke web installer
+# TamaPoke web installer (форк RU)
 
-End users should open only this page:
+Пользователям нужна только одна страница:
 
-## https://shadowenemyx.github.io/TamaPoke/web/
+## https://riluse-a11y.github.io/TamaPoke_extended_ru/web/
 
-No ZIP download, Arduino setup, manual firmware flashing or manual sprite file
-download is needed. The page flashes the firmware and loads the sprites from the
-browser.
+Ни ZIP, ни Arduino, ни ручной прошивки через `esptool` не нужно: страница шьёт
+прошивку и заливает спрайты прямо из браузера.
 
-A one-click page that flashes the firmware and loads the sprites from the browser
-(Chrome/Edge), with no Arduino or drivers. It uses
-[ESP Web Tools](https://esphome.github.io/esp-web-tools/) to flash and **Web
-Serial** to push the sprites to the SD with the firmware's `PUT` protocol (the
-same one as `tools/send_sd.py`).
+Страница использует [ESP Web Tools](https://esphome.github.io/esp-web-tools/)
+для прошивки и **Web Serial** для заливки спрайтов на microSD по протоколу `PUT`
+(тому же, что в `tools/send_sd.py`).
 
-## Contents
+## Содержимое
 
-- `index.html` — the page (flashing + sprite loader).
-- `manifest.json` — ESP Web Tools config (points at the split firmware parts).
-- `firmware/tamapoke-*-*.bin` — preserve-save firmware parts for ESP Web Tools.
-- `sprites.pak` — all the sprites in one bundle (TPAK), so the page sends them in
-  one click.
+- `index.html` — страница (прошивка + загрузчик спрайтов), интерфейс на русском.
+- `manifest.json` — конфиг ESP Web Tools (раздельные части прошивки).
+- `firmware/tamapoke-1.36.2-ru-*.bin` — части прошивки, сохраняющие сейв.
+- `sprites.pak` — спрайты и миниатюры для №1–251 (TPAK).
+- `sprites-gen3-update.pak` — спрайты для №252–386 **и полный файл миниатюр на
+  386 записей**. Обязателен: без него у покемонов Хоэнна не будет картинок, а
+  Покедекс останется с 251 миниатюрой.
 
-## Regenerate
+Оба пака отправляются по очереди, вторым идёт Gen-3: он перезаписывает файл
+миниатюр полным.
 
-After changing the firmware or the sprites:
+## Пересборка
 
-```bash
-bash tools/build_web.sh        # recompiles split firmware parts and rebuilds sprites.pak
+После изменения прошивки или спрайтов:
+
+```powershell
+# прошивка (PlatformIO, из корня репозитория)
+pio run
+# затем скопировать .pio/build/tamapoke-ru/{firmware,bootloader,partitions}.bin
+# в web/firmware/tamapoke-1.36.2-ru-*.bin и обновить manifest.json
 ```
 
-## Test locally
+Спрайты собираются из PMD SpriteCollab скриптами `tools/make_thumbs.py`,
+`tools/pack_bundle.py` (см. `tools/assets/README.md`).
 
-Web Serial and ESP Web Tools need a **secure context**: `https://` or
-`http://localhost`. To test:
+## Локальная проверка
 
-```bash
-cd web && python3 -m http.server 8000
-# open http://localhost:8000 in Chrome/Edge
+Web Serial и ESP Web Tools требуют **secure context**: `https://` или
+`http://localhost`.
+
+```powershell
+cd web
+python -m http.server 8000
+# открыть http://localhost:8000 в Chrome/Edge
 ```
 
-## End-user flow
+## Что делает пользователь
 
-1. **Install TamaPoke** → flashes the firmware (pick the USB port; tick "Erase
-   device" only for a fresh board; leave it off when updating and keeping a save).
-2. **Connect board** + **Load sprites** → downloads `sprites.pak` and copies it to
-   the microSD over USB (progress bar, ~8–10 min). Close the step-1 install tab
-   first: only one program can use the port at a time.
-3. Restart (PWR button) → choose your starter and play.
+1. **Установить TamaPoke** → шьёт прошивку (выбрать USB-порт; галочку «Erase
+   device» ставить только для чистой платы, при обновлении — снять, чтобы
+   сохранить питомца).
+2. **Подключить плату** + **Загрузить спрайты** → скачивает `sprites.pak` и
+   `sprites-gen3-update.pak` и копирует их на microSD по USB (прогресс-бар,
+   ~110 МБ). Окно установки из шага 1 надо закрыть: порт может занимать только
+   одна программа.
+3. Перезагрузить плату кнопкой PWR → выбрать регион и стартового покемона.
 
-A hidden "pick them manually" option lets advanced users send their own `.bin`.
+Скрытая опция «выбрать вручную» позволяет продвинутым пользователям отправить
+свои `.bin`.
 
-## Hosting the sprites
+## Хостинг
 
-This fork serves `sprites.pak` directly from GitHub Pages so the one-click sprite
-loader works without manual downloads. Release assets are provided only as a
-backup for advanced users.
+`sprites.pak` и `sprites-gen3-update.pak` раздаются напрямую с GitHub Pages,
+чтобы загрузчик работал в один клик. Релизные ассеты — только как резерв.
 
-All sprites are from PMD SpriteCollab, CC BY-NC (non-commercial sharing with
-attribution is allowed); see [`../CREDITS.md`](../CREDITS.md).
+Спрайты — PMD SpriteCollab, CC BY-NC (некоммерческое распространение с
+указанием авторства разрешено); см. [`../CREDITS.md`](../CREDITS.md).
 
-## Deploy (GitHub Pages)
+## Деплой (GitHub Pages)
 
-1. Repo settings → Pages → serve from branch `tamapoke-expanded-update`, folder
-   `/`. Pages gives HTTPS automatically.
-2. The installer URL is `https://shadowenemyx.github.io/TamaPoke/web/`.
+1. Settings → Pages → источник: ветка `main`, папка `/`.
+2. URL инсталлера: `https://riluse-a11y.github.io/TamaPoke_extended_ru/web/`.
 
-> **Pages on private repos** needs GitHub Pro/Team. If you make the repo
-> **public** to use Pages for free, decide about the sprites first (see above and
-> CREDITS).
+## Ограничения
 
-## Limitations
-
-- Desktop **Chrome/Edge** only (Web Serial isn't in Firefox/Safari).
+- Только десктопные **Chrome/Edge** (в Firefox/Safari нет Web Serial).

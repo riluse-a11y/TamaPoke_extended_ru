@@ -1,8 +1,13 @@
 #include <cstdlib>
 #include <iostream>
 #include <string>
+#include <vector>
 
 #include "pet.h"
+#include "species_chirp.h"
+#include "time_utils.h"
+#include "dayphase.h"
+#include "thumb_format.h"
 
 uint32_t gMockMillis = 0;
 SerialMock Serial;
@@ -65,15 +70,74 @@ static void testEvolutionRequiresLevelAndHealthyStats() {
   pet.ageMinutes = 15 * MINUTES_PER_LEVEL;
   pet.fullness = 39;
 
+  // Drei von vier Werten ueber 40 reichen jetzt aus.
+  EXPECT_TRUE(pet.canEvolveNow());
+  EXPECT_TRUE(pet.wantEvolveButton());
+
+  pet.joy = 39;
   EXPECT_TRUE(!pet.canEvolveNow());
 
   pet.fullness = 40;
+  pet.joy = 41;
   EXPECT_TRUE(pet.canEvolveNow());
+  EXPECT_TRUE(pet.wantEvolveButton());
 
   pet.evolve();
   EXPECT_EQ(pet.prevSpeciesId, 4);
   EXPECT_EQ(pet.speciesId, 5);
   EXPECT_TRUE(pet.isRegistered(5));
+}
+
+static void testEvolveOfferStaysWhenStatsDipAndReoffersAtCap() {
+  Pet pet = hatchedPet(56);  // Menki
+  pet.fullness = pet.joy = pet.energy = pet.hygiene = 80;
+  pet.ageMinutes = 26 * MINUTES_PER_LEVEL;  // Lv.27
+  EXPECT_TRUE(!pet.evolutionUnlocked());
+  EXPECT_TRUE(!pet.wantEvolveButton());
+
+  pet.ageMinutes = 27 * MINUTES_PER_LEVEL;  // Lv.28
+  pet.joy = 10;
+  pet.energy = 10;
+  EXPECT_TRUE(pet.evolutionUnlocked());
+  EXPECT_TRUE(pet.wantEvolveButton());
+  EXPECT_TRUE(!pet.canEvolveNow());
+
+  pet.declineEvolve();
+  EXPECT_TRUE(!pet.wantEvolveButton());
+  pet.resetEvolutionDeferral();
+  EXPECT_TRUE(pet.wantEvolveButton());
+  pet.declineEvolve();
+  pet.ageMinutes = 28 * MINUTES_PER_LEVEL;  // Lv.29
+  pet.joy = 80;
+  pet.energy = 80;
+  EXPECT_TRUE(pet.wantEvolveButton());
+  EXPECT_TRUE(pet.canEvolveNow());
+
+  pet.ageMinutes = 99UL * MINUTES_PER_LEVEL;  // Lv.100
+  pet.declineEvolve();
+  EXPECT_TRUE(!pet.wantEvolveButton());
+  pet.ageMinutes += 1440;
+  EXPECT_TRUE(pet.wantEvolveButton());
+}
+
+static void testGolbatShowsEvolveCtaWithoutBond() {
+  Pet pet = hatchedPet(42);  // Golbat -> Crobat via bond
+  pet.fullness = pet.joy = pet.energy = pet.hygiene = 80;
+  pet.bond = 10;
+  pet.ageMinutes = 99UL * MINUTES_PER_LEVEL;  // Lv.100
+
+  EXPECT_TRUE(pet.hasEvolutionPath(42));
+  EXPECT_TRUE(pet.evolutionLevelReached());
+  EXPECT_TRUE(pet.wantEvolveButton());
+  EXPECT_TRUE(pet.evolutionNeedsMoreBond());
+  EXPECT_TRUE(!pet.evolutionUnlocked());
+  EXPECT_TRUE(!pet.canEvolveNow());
+  EXPECT_TRUE(!pet.canFarewellNow());
+
+  pet.bond = 50;
+  EXPECT_TRUE(!pet.evolutionNeedsMoreBond());
+  EXPECT_TRUE(pet.evolutionUnlocked());
+  EXPECT_TRUE(pet.canEvolveNow());
 }
 
 static void testCareMistakeDelaysEvolution() {
@@ -330,7 +394,7 @@ static void testDexRewardsApplyOnceAndCap() {
   EXPECT_EQ(pet.knownDexCount(), 10);
   EXPECT_EQ(pet.dexRewardMask & 0x01, 0x01);
   EXPECT_EQ(pet.joy, 100);
-  uint8_t mask = pet.dexRewardMask;
+  uint16_t mask = pet.dexRewardMask;
   uint8_t joy = pet.joy;
 
   EXPECT_EQ(pet.applyDexRewards(), 0);
@@ -341,6 +405,53 @@ static void testDexRewardsApplyOnceAndCap() {
   EXPECT_EQ(pet.knownDexCount(), 25);
   EXPECT_TRUE((pet.dexRewardMask & 0x02) != 0);
   EXPECT_TRUE(pet.bond > 0);
+}
+
+static void testCollectionRanksAndFrameSelection() {
+  Pet pet = hatchedPet(4);
+  EXPECT_EQ(pet.collectionRank(), 0);
+  EXPECT_EQ(pet.unlockedCollectionFrameCount(), 1);
+  EXPECT_TRUE(pet.setCollectionFrame(0));
+  EXPECT_TRUE(!pet.setCollectionFrame(1));
+
+  for (int16_t dex = 5; dex <= 13; dex++) pet.registerCaught(dex);
+  EXPECT_EQ(pet.knownDexCount(), 10);
+  EXPECT_EQ(pet.collectionRank(), 1);
+  EXPECT_EQ(pet.unlockedCollectionFrameCount(), 2);
+  EXPECT_TRUE(pet.setCollectionFrame(1));
+  EXPECT_EQ(pet.collectionFrame, 1);
+  EXPECT_TRUE(!pet.setCollectionFrame(2));
+
+  for (int16_t dex = 14; dex <= 28; dex++) pet.registerCaught(dex);
+  EXPECT_EQ(pet.knownDexCount(), 25);
+  EXPECT_EQ(pet.collectionRank(), 2);
+  EXPECT_TRUE(pet.setCollectionFrame(2));
+  EXPECT_EQ(pet.collectionFrame, 2);
+
+  pet.registerCaught(28);  // bereits bekannt: kein doppelter Fortschritt
+  EXPECT_EQ(pet.knownDexCount(), 25);
+}
+
+static void testSpeciesChirpProfilesAreValidAndIndividual() {
+  uint16_t previousSignature = 0;
+  for (int16_t dex = 1; dex <= DEX_COUNT; dex++) {
+    SpeciesChirpProfile profile{};
+    EXPECT_TRUE(speciesChirpProfile(dex, &profile));
+    EXPECT_EQ(profile.count, 4);
+    for (uint8_t i = 0; i < profile.count; i++) {
+      EXPECT_TRUE(profile.notes[i].frequency >= 140 && profile.notes[i].frequency <= 2600);
+      EXPECT_TRUE(profile.notes[i].durationMs >= 50 && profile.notes[i].durationMs <= 110);
+      EXPECT_TRUE(profile.notes[i].volume >= 70 && profile.notes[i].volume <= 100);
+      EXPECT_TRUE(profile.notes[i].wave <= CHIRP_SOFT);
+    }
+    uint16_t signature = profile.notes[2].frequency;
+    EXPECT_TRUE(dex == 1 || signature != previousSignature);
+    previousSignature = signature;
+  }
+  SpeciesChirpProfile invalid{};
+  EXPECT_TRUE(!speciesChirpProfile(0, &invalid));
+  EXPECT_TRUE(!speciesChirpProfile(DEX_COUNT + 1, &invalid));
+  EXPECT_TRUE(!speciesChirpProfile(25, nullptr));
 }
 
 static void testPetInteractionCooldownAndPersonalityBonus() {
@@ -365,6 +476,71 @@ static void testPetInteractionCooldownAndPersonalityBonus() {
   uint8_t later = pet.interactPet(false);
   EXPECT_TRUE((later & PET_INTERACT_JOY) != 0);
   EXPECT_EQ(pet.joy, 56);
+}
+
+static void testNewPetResetsInteractionAndDecisionDeferrals() {
+  Pet pet = hatchedPet(4);
+  pet.ageMinutes = 500;
+  EXPECT_TRUE(pet.interactPet(false) != PET_INTERACT_NONE);
+  pet.ageMinutes = 15 * MINUTES_PER_LEVEL;
+  pet.declineEvolve();
+
+  pet.newEgg();
+  pet.chooseStarter(4);
+  pet.eggTap();
+  pet.eggTap();
+  pet.eggTap();
+  pet.ageMinutes = 1;
+  EXPECT_TRUE(pet.interactPet(false) != PET_INTERACT_NONE);
+  pet.ageMinutes = 15 * MINUTES_PER_LEVEL;
+  EXPECT_TRUE(pet.wantEvolveButton());
+
+  pet.newEgg();
+  pet.chooseStarter(6);
+  pet.eggTap();
+  pet.eggTap();
+  pet.eggTap();
+  pet.ageMinutes = FAREWELL_AGE_MIN;
+  pet.declineFarewell();
+  pet.newEgg();
+  pet.chooseStarter(6);
+  pet.eggTap();
+  pet.eggTap();
+  pet.eggTap();
+  pet.ageMinutes = FAREWELL_AGE_MIN;
+  EXPECT_TRUE(pet.wantFarewellButton());
+}
+
+static void testLevelCapsAtOneHundred() {
+  Pet pet = hatchedPet(4);
+  pet.ageMinutes = 99UL * MINUTES_PER_LEVEL;
+  EXPECT_EQ(pet.level(), 100);
+  pet.ageMinutes = 300UL * MINUTES_PER_LEVEL;
+  EXPECT_EQ(pet.level(), 100);
+}
+
+static void testCeremonyCompletesToNewEgg() {
+  Pet pet = hatchedPet(6);
+  gMockMillis = 100;
+  pet.startFarewell();
+  EXPECT_EQ(pet.ceremony, CER_FAREWELL);
+  gMockMillis += CEREMONY_MS + 1;
+  EXPECT_TRUE(pet.update(gMockMillis));
+  EXPECT_TRUE(pet.isEgg());
+  EXPECT_EQ(pet.lastEnd, CER_FAREWELL);
+  gMockMillis = 0;
+}
+
+static void testDeadlineHelpersHandleMillisRollover() {
+  uint32_t beforeWrap = UINT32_MAX - 20U;
+  uint32_t deadline = beforeWrap + 40U;
+  EXPECT_TRUE(deadlineActive(beforeWrap, deadline));
+  EXPECT_TRUE(!deadlineReached(beforeWrap, deadline));
+  EXPECT_EQ(deadlineRemaining(beforeWrap, deadline), 40U);
+  uint32_t afterWrap = 20U;
+  EXPECT_TRUE(!deadlineActive(afterWrap, deadline));
+  EXPECT_TRUE(deadlineReached(afterWrap, deadline));
+  EXPECT_EQ(deadlineRemaining(afterWrap, deadline), 0U);
 }
 
 static void testCatchChanceAndRolls() {
@@ -480,10 +656,566 @@ static void testBattleRewardsAndProgression() {
   EXPECT_EQ(pet.fullness, 10);
 }
 
+static void testExpeditionStartAndClaim() {
+  Pet pet = hatchedPet(4);
+  pet.energy = 100;
+
+  EXPECT_TRUE(pet.canStartExpedition(15, 1000));
+  EXPECT_TRUE(pet.startExpedition(15, 1000, 99, 2));
+  EXPECT_EQ(pet.energy, 88);
+  EXPECT_EQ(pet.expeditionEndEpoch, 1900u);
+  EXPECT_EQ(pet.expeditionRewardItem, EXP_ITEM_CARE);
+  EXPECT_TRUE(pet.expeditionActive(1899));
+  EXPECT_TRUE(!pet.expeditionReady(1899));
+  EXPECT_TRUE(!pet.startExpedition(30, 1100, 0));
+  EXPECT_EQ(pet.claimExpedition(1899), EXP_ITEM_NONE);
+
+  EXPECT_EQ(pet.claimExpedition(1900), EXP_ITEM_CARE);
+  EXPECT_EQ(pet.itemCounts[EXP_ITEM_CARE], 1);
+  EXPECT_EQ(pet.expeditionEndEpoch, 0u);
+  EXPECT_EQ(pet.expeditionRewardItem, EXP_ITEM_NONE);
+}
+
+static void testHoennExpeditionSitesSealsAndMedal() {
+  Pet pet = hatchedPet(252);
+  pet.energy = 100;
+  EXPECT_TRUE(!pet.startExpedition(15, 1000, 99, 0, EXP_SITE_NONE));
+  EXPECT_TRUE(pet.startExpedition(15, 1000, 99, 0, EXP_SITE_COAST));
+  EXPECT_EQ(pet.expeditionRewardItem, EXP_ITEM_ENERGY);
+  EXPECT_EQ(pet.claimExpedition(1900), EXP_ITEM_ENERGY);
+  EXPECT_TRUE(pet.hasHoennSeal(EXP_SITE_COAST));
+  EXPECT_EQ(pet.hoennSealCount(), 1);
+
+  pet.energy = 100;
+  EXPECT_TRUE(pet.startExpedition(15, 2000, 0, 3, EXP_SITE_VOLCANO));
+  EXPECT_EQ(pet.expeditionRewardItem, EXP_ITEM_TRAIN);
+  EXPECT_EQ(pet.claimExpedition(2900), EXP_ITEM_TRAIN);
+  EXPECT_TRUE(pet.hasHoennSeal(EXP_SITE_VOLCANO));
+
+  pet.energy = 100;
+  EXPECT_TRUE(pet.startExpedition(15, 3000, 99, 0, EXP_SITE_FOREST));
+  EXPECT_EQ(pet.expeditionRewardItem, EXP_ITEM_CARE);
+  EXPECT_EQ(pet.claimExpedition(3900), EXP_ITEM_CARE);
+  EXPECT_EQ(pet.hoennSealCount(), 3);
+  EXPECT_TRUE(pet.hasMedal(MED_HOENN_EXPLORER));
+  uint8_t backup[Pet::BACKUP_MAX_BYTES] = {};
+  size_t backupSize = pet.exportBackup(backup, sizeof(backup));
+  Pet restored;
+  EXPECT_TRUE(restored.importBackup(backup, backupSize));
+  EXPECT_EQ(restored.hoennSealCount(), 3);
+  EXPECT_TRUE(restored.hasMedal(MED_HOENN_EXPLORER));
+}
+
+static void testExpeditionRequirementsAndTrainingChances() {
+  Pet egg;
+  EXPECT_TRUE(!egg.canStartExpedition(15, 1000));
+  EXPECT_EQ(egg.itemCounts[0], 0);
+
+  Pet pet = hatchedPet(1);
+  pet.energy = 100;
+  EXPECT_EQ(Pet::expeditionEnergyCost(15), 12);
+  EXPECT_EQ(Pet::expeditionEnergyCost(30), 20);
+  EXPECT_EQ(Pet::expeditionEnergyCost(60), 32);
+  EXPECT_EQ(Pet::expeditionEnergyCost(20), 255);
+  EXPECT_EQ(pet.expeditionTrainingChance(15), 8);
+  EXPECT_EQ(pet.expeditionTrainingChance(30), 15);
+  EXPECT_EQ(pet.expeditionTrainingChance(60), 25);
+
+  pet.fullness = pet.joy = pet.energy = pet.hygiene = 60;
+  pet.bond = 20;
+  EXPECT_EQ(pet.expeditionTrainingChance(15), 13);
+  EXPECT_EQ(pet.expeditionTrainingChance(30), 22);
+  EXPECT_EQ(pet.expeditionTrainingChance(60), 35);
+
+  pet.fullness = pet.joy = pet.energy = pet.hygiene = 80;
+  pet.bond = 50;
+  EXPECT_EQ(pet.expeditionTrainingChance(15), 18);
+  EXPECT_EQ(pet.expeditionTrainingChance(30), 30);
+  EXPECT_EQ(pet.expeditionTrainingChance(60), 45);
+
+  pet.sleeping = true;
+  EXPECT_TRUE(!pet.canStartExpedition(15, 1000));
+  pet.sleeping = false;
+  pet.energy = 11;
+  EXPECT_TRUE(!pet.canStartExpedition(15, 1000));
+  pet.energy = 100;
+  pet.ceremony = CER_FAREWELL;
+  EXPECT_TRUE(!pet.canStartExpedition(15, 1000));
+  pet.ceremony = CER_NONE;
+  for (uint8_t i = 0; i < EXP_ITEM_COUNT; i++) pet.itemCounts[i] = EXP_ITEM_MAX;
+  EXPECT_TRUE(pet.expeditionInventoryFull());
+  EXPECT_TRUE(!pet.canStartExpedition(15, 1000));
+}
+
+static void testExpeditionItemsCapAndConsumeSafely() {
+  Pet pet = hatchedPet(7);
+  pet.itemCounts[EXP_ITEM_SNACK] = 1;
+  pet.fullness = 90;
+  pet.joy = 98;
+  EXPECT_TRUE(pet.useExpeditionItem(EXP_ITEM_SNACK));
+  EXPECT_EQ(pet.fullness, 100);
+  EXPECT_EQ(pet.joy, 100);
+  EXPECT_EQ(pet.itemCounts[EXP_ITEM_SNACK], 0);
+
+  pet.itemCounts[EXP_ITEM_ENERGY] = 1;
+  pet.energy = 80;
+  EXPECT_TRUE(pet.useExpeditionItem(EXP_ITEM_ENERGY));
+  EXPECT_EQ(pet.energy, 100);
+
+  pet.itemCounts[EXP_ITEM_CARE] = 1;
+  pet.hygiene = 80;
+  pet.poops = 1;
+  EXPECT_TRUE(pet.useExpeditionItem(EXP_ITEM_CARE));
+  EXPECT_EQ(pet.hygiene, 100);
+  EXPECT_EQ(pet.poops, 0);
+
+  pet.itemCounts[EXP_ITEM_TRAIN] = 1;
+  pet.trAtk = 99;
+  EXPECT_TRUE(!pet.useExpeditionItem(EXP_ITEM_TRAIN));
+  EXPECT_EQ(pet.itemCounts[EXP_ITEM_TRAIN], 1);
+  EXPECT_TRUE(pet.useExpeditionItem(EXP_ITEM_TRAIN, TRAIN_STAT_ATK));
+  EXPECT_EQ(pet.trAtk, 100);
+  EXPECT_EQ(pet.itemCounts[EXP_ITEM_TRAIN], 0);
+
+  pet.itemCounts[EXP_ITEM_TRAIN] = 1;
+  pet.trAtk = pet.trDef = pet.trSpe = 100;
+  EXPECT_TRUE(!pet.useExpeditionItem(EXP_ITEM_TRAIN, TRAIN_STAT_DEF));
+  EXPECT_EQ(pet.itemCounts[EXP_ITEM_TRAIN], 1);
+}
+
+static void testExpeditionHudStates() {
+  Pet egg;
+  EXPECT_EQ(egg.expeditionHudState(1000), EXP_HUD_HIDDEN);
+
+  Pet pet = hatchedPet(4);
+  EXPECT_EQ(pet.expeditionHudState(1000), EXP_HUD_HIDDEN);
+
+  pet.itemCounts[EXP_ITEM_SNACK] = 2;
+  pet.itemCounts[EXP_ITEM_TRAIN] = 1;
+  EXPECT_EQ(pet.expeditionItemCount(), 3);
+  EXPECT_EQ(pet.expeditionHudState(1000), EXP_HUD_BAG);
+
+  pet.expeditionEndEpoch = 1100;
+  pet.expeditionRewardItem = EXP_ITEM_CARE;
+  EXPECT_EQ(pet.expeditionHudState(1099), EXP_HUD_ACTIVE);
+  EXPECT_EQ(pet.expeditionHudState(1100), EXP_HUD_READY);
+
+  pet.ceremony = CER_FAREWELL;
+  EXPECT_EQ(pet.expeditionHudState(1100), EXP_HUD_HIDDEN);
+}
+
+static const uint32_t kNoonEpoch = 1767276000UL;   // 2026-01-01 14:00 UTC
+static const uint32_t kNightEpoch = 1767225600UL;  // 2026-01-01 00:00 UTC
+static const uint32_t kMorningEpoch = 1767254400UL; // 2026-01-01 08:00 UTC
+
+static void testDayphaseHelpers() {
+  EXPECT_EQ(sceneHourFromEpoch(0), 13);
+  EXPECT_EQ(sceneHourFromEpoch(kNoonEpoch), 14);
+  EXPECT_EQ(sceneHourFromEpoch(kNightEpoch), 0);
+  EXPECT_EQ(sceneHourFromEpoch(kMorningEpoch), 8);
+  EXPECT_EQ(dayPhaseFromEpoch(kMorningEpoch), 0);
+  EXPECT_EQ(dayPhaseFromEpoch(kNoonEpoch), 1);
+  EXPECT_EQ(dayPhaseFromEpoch(kNightEpoch), 3);
+  EXPECT_EQ(nightFoodDrop(kNoonEpoch), 2);
+  EXPECT_EQ(nightFoodDrop(kNightEpoch), 1);
+  EXPECT_TRUE(isVisualNight(20, false));
+  EXPECT_TRUE(!isVisualNight(14, false));
+  EXPECT_TRUE(isVisualNight(14, true));
+}
+
+static void testNightHungerDropsSlowerWhenAwake() {
+  Pet dayPet = hatchedPet(4);
+  dayPet.fullness = 80;
+  dayPet.sleeping = false;
+  dayPet.lastSeenEpoch = kNoonEpoch;
+  gMockMillis = 0;
+  EXPECT_TRUE(dayPet.update(PET_TICK_MS));
+  EXPECT_EQ(dayPet.fullness, 78);
+
+  Pet nightPet = hatchedPet(4);
+  nightPet.fullness = 80;
+  nightPet.sleeping = false;
+  nightPet.lastSeenEpoch = kNightEpoch;
+  gMockMillis = 0;
+  EXPECT_TRUE(nightPet.update(PET_TICK_MS));
+  EXPECT_EQ(nightPet.fullness, 79);
+  gMockMillis = 0;
+}
+
+static void testOfflineNightHungerUsesHourOfEachMinute() {
+  Pet pet = hatchedPet(4);
+  pet.setClock(kNightEpoch);
+  pet.fullness = 80;
+  pet.sleeping = false;
+  pet.syncClock(kNightEpoch + 5UL * 60UL);
+  EXPECT_EQ(pet.fullness, 75);
+
+  Pet dayPet = hatchedPet(4);
+  dayPet.setClock(kNoonEpoch);
+  dayPet.fullness = 80;
+  dayPet.sleeping = false;
+  dayPet.syncClock(kNoonEpoch + 5UL * 60UL);
+  EXPECT_EQ(dayPet.fullness, 70);
+}
+
+static void testShakePlayHasCooldownAndDailyCap() {
+  Pet pet = hatchedPet(4);
+  pet.joy = 50;
+  pet.lastSeenEpoch = kNoonEpoch;
+  gMockMillis = 1000;
+  EXPECT_TRUE(pet.applyShake());
+  EXPECT_EQ(pet.joy, 53);
+  EXPECT_TRUE(!pet.applyShake());
+  gMockMillis += 25000;
+  EXPECT_TRUE(pet.applyShake());
+  EXPECT_EQ(pet.joy, 56);
+
+  pet.sleeping = true;
+  gMockMillis += 25000;
+  EXPECT_TRUE(!pet.applyShake());
+  pet.sleeping = false;
+
+  for (int i = 0; i < 6; i++) {
+    gMockMillis += 25000;
+    EXPECT_TRUE(pet.applyShake());
+  }
+  gMockMillis += 25000;
+  EXPECT_TRUE(!pet.applyShake());
+  gMockMillis = 0;
+}
+
+static void testWalkGivesCappedJoyAndBond() {
+  Pet pet = hatchedPet(4);
+  pet.joy = 40;
+  pet.bond = 10;
+  pet.lastSeenEpoch = kNoonEpoch;
+  EXPECT_EQ(pet.applyWalk(40), 1);
+  EXPECT_EQ(pet.joy, 41);
+  EXPECT_EQ(pet.applyWalk(40 * 10), 5);
+  EXPECT_EQ(pet.joy, 46);
+
+  Pet bonded = hatchedPet(4);
+  bonded.bond = 10;
+  bonded.lastSeenEpoch = kNoonEpoch;
+  bonded.applyWalk(150);
+  EXPECT_EQ(bonded.bond, 11);
+  bonded.applyWalk(150);
+  EXPECT_EQ(bonded.bond, 12);
+  bonded.applyWalk(150);
+  EXPECT_EQ(bonded.bond, 12);
+
+  Pet egg;
+  egg.speciesId = -1;
+  EXPECT_EQ(egg.applyWalk(80), 0);
+}
+
+static void testStepCounterRewardsAndDailyReset() {
+  Pet pet = hatchedPet(4);
+  pet.lastSeenEpoch = kNoonEpoch;
+  pet.joy = 40;
+
+  pet.applyWalk(500);
+  EXPECT_EQ(pet.stepsToday, 500U);
+  EXPECT_EQ(pet.stepsTotal, 500U);
+  EXPECT_TRUE(pet.stepGoalComplete(0));
+  EXPECT_EQ(pet.itemCounts[EXP_ITEM_SNACK], 1);
+
+  pet.applyWalk(1500);
+  EXPECT_EQ(pet.stepsToday, 2000U);
+  EXPECT_TRUE(pet.stepGoalComplete(1));
+  EXPECT_EQ(pet.itemCounts[EXP_ITEM_ENERGY], 1);
+
+  pet.applyWalk(3000);
+  EXPECT_EQ(pet.stepsToday, 5000U);
+  EXPECT_TRUE(pet.stepGoalComplete(2));
+  EXPECT_EQ(pet.itemCounts[EXP_ITEM_TRAIN], 1);
+  EXPECT_EQ(pet.stepCatchBonus(), 5);
+  EXPECT_EQ(pet.stepShinyChancePer4096(), 31);
+
+  Pet longWalk = hatchedPet(7);
+  longWalk.lastSeenEpoch = kNoonEpoch;
+  longWalk.applyWalk(10000);
+  EXPECT_EQ(longWalk.stepTrailRank(), 1);
+  EXPECT_EQ(longWalk.stepShinyChancePer4096(), 33);
+  longWalk.applyWalk(40000);
+  EXPECT_EQ(longWalk.stepTrailRank(), 2);
+  EXPECT_EQ(longWalk.stepCatchBonus(), 5);
+
+  // Ein neuer RTC-Tag loescht nur den Tageswert, nicht den Gesamtwert.
+  pet.setClock(kNoonEpoch + 86400UL);
+  EXPECT_EQ(pet.stepsToday, 0U);
+  EXPECT_EQ(pet.stepsTotal, 5000U);
+  EXPECT_TRUE(!pet.stepGoalComplete(0));
+}
+
+static void testStepCounterWorksForEggAndShinyCatchRegistration() {
+  Pet egg;
+  egg.lastSeenEpoch = kNoonEpoch;
+  EXPECT_EQ(egg.applyWalk(80), 0);
+  EXPECT_EQ(egg.stepsToday, 80U);
+  EXPECT_EQ(egg.stepsTotal, 80U);
+
+  Pet pet = hatchedPet(4);
+  EXPECT_TRUE(pet.tryCatchWild(25, 1, pet.level(), true, 0, true));
+  EXPECT_TRUE(pet.isCaught(25));
+  EXPECT_TRUE(pet.isShinyRegistered(25));
+}
+
+static void testMorningGreetingOncePerDay() {
+  Pet pet = hatchedPet(4);
+  pet.joy = 40;
+  pet.lastSeenEpoch = kMorningEpoch;
+  EXPECT_TRUE(pet.takeMorningGreeting());
+  EXPECT_EQ(pet.joy, 42);
+  EXPECT_TRUE(!pet.takeMorningGreeting());
+
+  pet.lastSeenEpoch = kNoonEpoch;
+  EXPECT_TRUE(!pet.takeMorningGreeting());
+}
+
+static bool hasEvolutionTarget(const Pet &pet, int16_t target) {
+  for (uint8_t i = 0; i < pet.evolutionOptionCount(); i++)
+    if (pet.evolutionOption(i) == target) return true;
+  return false;
+}
+
+static void testGen2EvolutionBranches() {
+  Pet eevee = hatchedPet(133);
+  eevee.ageMinutes = 30 * MINUTES_PER_LEVEL;
+  eevee.bond = 50;
+  eevee.lastSeenEpoch = 1767276000UL;  // daytime
+  EXPECT_EQ(eevee.evolutionOptionCount(), 4);
+  EXPECT_TRUE(hasEvolutionTarget(eevee, 134));
+  EXPECT_TRUE(hasEvolutionTarget(eevee, 135));
+  EXPECT_TRUE(hasEvolutionTarget(eevee, 136));
+  EXPECT_TRUE(hasEvolutionTarget(eevee, 196));
+  EXPECT_TRUE(!hasEvolutionTarget(eevee, 197));
+
+  eevee.lastSeenEpoch = 1767225600UL;  // night
+  EXPECT_EQ(eevee.evolutionOptionCount(), 4);
+  EXPECT_TRUE(hasEvolutionTarget(eevee, 197));
+  EXPECT_TRUE(!hasEvolutionTarget(eevee, 196));
+
+  Pet tyrogue = hatchedPet(236);
+  tyrogue.ageMinutes = 20 * MINUTES_PER_LEVEL;
+  tyrogue.geneAtk = tyrogue.geneDef = 100;
+  tyrogue.trAtk = 80;
+  EXPECT_EQ(tyrogue.evolutionOptionCount(), 1);
+  EXPECT_EQ(tyrogue.evolutionOption(0), 106);
+  tyrogue.trDef = 80;
+  EXPECT_EQ(tyrogue.evolutionOptionCount(), 1);
+  EXPECT_EQ(tyrogue.evolutionOption(0), 237);
+}
+
+static void testGen2StarterFamiliesAndDexCompletion() {
+  EXPECT_EQ(DEX_TBL[152].evolvesTo, 153);
+  EXPECT_EQ(DEX_TBL[153].evolvesTo, 154);
+  EXPECT_EQ(DEX_TBL[155].evolvesTo, 156);
+  EXPECT_EQ(DEX_TBL[156].evolvesTo, 157);
+  EXPECT_EQ(DEX_TBL[158].evolvesTo, 159);
+  EXPECT_EQ(DEX_TBL[159].evolvesTo, 160);
+  EXPECT_EQ(DEX_TBL[152].bHp, 45);
+  EXPECT_EQ(DEX_TBL[157].bSpe, 100);
+  EXPECT_EQ(DEX_TBL[160].bAtk, 105);
+
+  Pet pet = hatchedPet(152);
+  EXPECT_EQ(pet.speciesId, 152);
+  EXPECT_TRUE(pet.isRegistered(152));
+  EXPECT_TRUE(!pet.isRegistered(160));
+
+  for (int16_t dex = 1; dex <= DEX_COUNT; dex++) pet.registerCaught(dex);
+  EXPECT_EQ(pet.knownDexCount(), DEX_COUNT);
+  EXPECT_EQ(pet.collectionRank(), 10);
+  EXPECT_EQ(pet.nextDexGoal(), DEX_COUNT);
+  EXPECT_EQ(pet.unlockedCollectionFrameCount(), 11);
+  EXPECT_TRUE(pet.setCollectionFrame(10));
+}
+
+static void testGen3DataAndEvolutionBranches() {
+  EXPECT_EQ(DEX_TBL[252].evolvesTo, 253);
+  EXPECT_EQ(DEX_TBL[255].evolvesTo, 256);
+  EXPECT_EQ(DEX_TBL[258].evolvesTo, 259);
+  EXPECT_EQ(DEX_TBL[299].evolvesTo, 0);  // Nosepass -> Probopass is Gen 4
+  EXPECT_EQ(DEX_TBL[386].bAtk, 150);
+  EXPECT_EQ(DEX_TBL[386].type1, TYPE_PSYCHIC);
+
+  Pet wurmple = hatchedPet(265);
+  wurmple.ageMinutes = 7 * MINUTES_PER_LEVEL;
+  EXPECT_TRUE(hasEvolutionTarget(wurmple, 266));
+  EXPECT_TRUE(hasEvolutionTarget(wurmple, 268));
+
+  Pet nincada = hatchedPet(290);
+  nincada.ageMinutes = 20 * MINUTES_PER_LEVEL;
+  EXPECT_TRUE(hasEvolutionTarget(nincada, 291));
+  EXPECT_TRUE(hasEvolutionTarget(nincada, 292));
+
+  Pet azurill = hatchedPet(298);
+  azurill.ageMinutes = 10 * MINUTES_PER_LEVEL;
+  azurill.bond = 50;
+  EXPECT_EQ(azurill.evolutionOptionCount(), 1);
+  EXPECT_EQ(azurill.evolutionOption(0), 183);
+
+  Pet feebas = hatchedPet(349);
+  feebas.ageMinutes = 30 * MINUTES_PER_LEVEL;
+  feebas.bond = 50;
+  EXPECT_EQ(feebas.evolutionOptionCount(), 1);
+  EXPECT_EQ(feebas.evolutionOption(0), 350);
+
+  Pet clamperl = hatchedPet(366);
+  clamperl.ageMinutes = 40 * MINUTES_PER_LEVEL;
+  EXPECT_TRUE(hasEvolutionTarget(clamperl, 367));
+  EXPECT_TRUE(hasEvolutionTarget(clamperl, 368));
+
+  const int16_t highLevelEvolutions[][2] = {
+    {305, 306}, {329, 330}, {364, 365}, {372, 373}, {375, 376}
+  };
+  const uint8_t expectedLevels[] = {42, 45, 44, 50, 45};
+  for (size_t i = 0; i < sizeof(highLevelEvolutions) / sizeof(highLevelEvolutions[0]); i++) {
+    Pet candidate = hatchedPet(highLevelEvolutions[i][0]);
+    uint8_t required = candidate.evolutionRequiredLevelFor(highLevelEvolutions[i][1]);
+    EXPECT_EQ(required, expectedLevels[i]);
+    candidate.ageMinutes = (uint32_t)(required - 1) * MINUTES_PER_LEVEL;
+    EXPECT_TRUE(hasEvolutionTarget(candidate, highLevelEvolutions[i][1]));
+  }
+
+  EXPECT_EQ(wurmple.evolutionRequiredLevelFor(266), 7);
+  EXPECT_EQ(wurmple.evolutionRequiredLevelFor(268), 7);
+  EXPECT_EQ(clamperl.evolutionRequiredLevelFor(367), 40);
+  EXPECT_EQ(clamperl.evolutionRequiredLevelFor(368), 40);
+}
+
+static std::vector<uint8_t> validThumbBlob() {
+  return {
+    'T', 'P', 'T', 'H', 2, 0,
+    14, 0, 0, 0, 20, 0, 0, 0,
+    1, 1, 1, 0x34, 0x12, 0,
+    1, 1, 1, 0x78, 0x56, 0xFF
+  };
+}
+
+static void testThumbBlobValidation() {
+  std::vector<uint8_t> blob = validThumbBlob();
+  uint16_t count = 0;
+  EXPECT_TRUE(validateThumbBlob(blob.data(), blob.size(), DEX_COUNT, &count));
+  EXPECT_EQ(count, 2);
+
+  std::vector<uint8_t> truncated = blob;
+  truncated.pop_back();
+  EXPECT_TRUE(!validateThumbBlob(truncated.data(), truncated.size(), DEX_COUNT));
+
+  std::vector<uint8_t> badOffset = blob;
+  badOffset[6] = 2;
+  EXPECT_TRUE(!validateThumbBlob(badOffset.data(), badOffset.size(), DEX_COUNT));
+
+  std::vector<uint8_t> badPixel = blob;
+  badPixel.back() = 1;
+  EXPECT_TRUE(!validateThumbBlob(badPixel.data(), badPixel.size(), DEX_COUNT));
+
+  EXPECT_TRUE(!validateThumbBlob(blob.data(), blob.size(), 1));
+}
+
+static void testSaveBackupRoundTripAndValidation() {
+  Pet original;
+  original.speciesId = 252;
+  original.shiny = true;
+  original.fullness = 47;
+  original.stepsTotal = 123456;
+  original.stepsToday = 321;
+  original.registerCaught(384, true);
+  original.rename("SEBACKUP");
+  uint8_t blob[Pet::BACKUP_MAX_BYTES] = {};
+  size_t size = original.exportBackup(blob, sizeof(blob));
+  EXPECT_TRUE(size > 16 && size <= sizeof(blob));
+  Pet restored;
+  EXPECT_TRUE(restored.importBackup(blob, size));
+  EXPECT_EQ(restored.speciesId, 252);
+  EXPECT_TRUE(restored.shiny);
+  EXPECT_EQ(restored.fullness, 47);
+  EXPECT_EQ(restored.stepsTotal, 123456U);
+  EXPECT_TRUE(restored.isCaught(384));
+  EXPECT_TRUE(restored.isShinyRegistered(384));
+  EXPECT_TRUE(!restored.importBackup(blob, size - 1));
+  blob[size - 1] ^= 0x01;
+  EXPECT_TRUE(!restored.importBackup(blob, size));
+}
+
+static void testExpeditionWalkingBonus() {
+  const uint8_t durations[] = {15, 30, 60};
+  const uint16_t goals[] = {250, 500, 1000};
+  for (uint8_t d=0; d<3; ++d) for (uint8_t site=0; site<3; ++site) {
+    Pet p=hatchedPet(252); p.energy=100;
+    p.applyWalk(30, 999);
+    EXPECT_TRUE(p.startExpedition(durations[d], 1000, 99, 3, (ExpeditionSite)site, 99));
+    EXPECT_EQ(p.expeditionSteps, 0);
+    p.applyWalk(5, 999); EXPECT_EQ(p.expeditionSteps, 0);
+    p.applyWalk(goals[d]-1, 1001); EXPECT_TRUE(!p.expeditionWalkBonusEarned());
+    p.applyWalk(1, p.expeditionEndEpoch-1); EXPECT_TRUE(p.expeditionWalkBonusEarned());
+    p.applyWalk(30, p.expeditionEndEpoch); EXPECT_EQ(p.expeditionSteps, goals[d]);
+    uint8_t bytes[Pet::BACKUP_MAX_BYTES]; size_t n=p.exportBackup(bytes,sizeof(bytes));
+    Pet restored; EXPECT_TRUE(restored.importBackup(bytes,n));
+    EXPECT_EQ(restored.expeditionSteps, goals[d]); EXPECT_EQ(restored.expeditionBonusItem,p.expeditionBonusItem);
+    restored.expeditionSteps=0; restored.begin();
+    EXPECT_EQ(restored.expeditionSteps, goals[d]);
+    auto bonus=(ExpeditionItem)p.expeditionBonusItem;
+    uint8_t before=p.itemCounts[bonus];
+    EXPECT_TRUE(p.claimExpedition(p.expeditionEndEpoch)!=EXP_ITEM_NONE);
+    EXPECT_TRUE(p.itemCounts[bonus]>before); EXPECT_EQ(p.expeditionMinutes,0);
+    EXPECT_EQ(p.claimExpedition(99999), EXP_ITEM_NONE);
+  }
+  for (uint8_t d=0;d<3;++d) {
+    uint8_t threshold=d==0?10:d==1?15:20;
+    for(uint8_t roll : {uint8_t(threshold-1),threshold}) {
+      Pet p=hatchedPet(252); p.energy=100;
+      EXPECT_TRUE(p.startExpedition(durations[d],1000,99,3,EXP_SITE_COAST,roll));
+      EXPECT_EQ(p.expeditionBonusItem,roll<threshold?EXP_ITEM_TRAIN:EXP_ITEM_ENERGY);
+    }
+  }
+  Pet p=hatchedPet(252);p.energy=100;
+  EXPECT_TRUE(p.startExpedition(15,86300,99,3,EXP_SITE_VOLCANO,99));
+  p.applyWalk(125,86350);p.lastSeenEpoch=86450;p.applyWalk(125,86450);
+  EXPECT_EQ(p.expeditionSteps,250);
+  p.trAtk=p.trDef=p.trSpe=100;p.energy=90;
+  EXPECT_TRUE(p.claimExpedition(p.expeditionEndEpoch)!=EXP_ITEM_NONE); EXPECT_EQ(p.energy,100);
+
+  // Public 1.36.1 snapshot had no Hoenn fields and no appended walking fields.
+  uint8_t bytes[Pet::BACKUP_MAX_BYTES];size_t n=p.exportBackup(bytes,sizeof(bytes));
+  std::vector<uint8_t> legacy(bytes,bytes+n-4);
+  legacy.erase(legacy.begin()+35,legacy.begin()+37);
+  legacy[4]=1;legacy[5]=0;legacy[6]=legacy.size()&255;legacy[7]=legacy.size()>>8;
+  memset(legacy.data()+8,0,4);uint32_t hash=2166136261UL;
+  for(uint8_t b:legacy)hash=(hash^b)*16777619UL;
+  memcpy(legacy.data()+8,&hash,4);Pet old;
+  EXPECT_TRUE(old.importBackup(legacy.data(),legacy.size()));EXPECT_EQ(old.expeditionMinutes,0);
+  legacy.back()^=1;EXPECT_TRUE(!old.importBackup(legacy.data(),legacy.size()));
+  Pet late=hatchedPet(252);late.energy=100;
+  EXPECT_TRUE(late.startExpedition(15,1000,99,3,EXP_SITE_COAST,99));
+  late.applyWalk(500,1900);EXPECT_EQ(late.expeditionSteps,0);
+  late.applyWalk(250,1899);late.itemCounts[EXP_ITEM_ENERGY]=EXP_ITEM_MAX;late.energy=95;
+  EXPECT_TRUE(late.claimExpedition(1900)!=EXP_ITEM_NONE);EXPECT_EQ(late.energy,100);
+  // A newer/unknown backup version is rejected even with a correct checksum.
+  n=p.exportBackup(bytes,sizeof(bytes)); bytes[4]=3; bytes[5]=0;
+  memset(bytes+8,0,4); hash=2166136261UL;
+  for(size_t i=0;i<n;++i) hash=(hash^bytes[i])*16777619UL;
+  memcpy(bytes+8,&hash,4);
+  EXPECT_TRUE(!old.importBackup(bytes,n));
+  Pet blocked=hatchedPet(252); blocked.energy=100;
+  EXPECT_TRUE(blocked.startExpedition(15,1000,99,3,EXP_SITE_COAST,99));
+  blocked.applyWalk(250,1100);
+  blocked.itemCounts[blocked.expeditionRewardItem]=EXP_ITEM_MAX;
+  EXPECT_EQ(blocked.claimExpedition(1900),EXP_ITEM_NONE);
+  EXPECT_TRUE(blocked.expeditionWalkBonusEarned());
+  blocked.itemCounts[blocked.expeditionRewardItem]--;
+  EXPECT_TRUE(blocked.claimExpedition(1900)!=EXP_ITEM_NONE);
+  EXPECT_EQ(blocked.claimExpedition(1900),EXP_ITEM_NONE);
+}
+
 int main() {
+  testExpeditionWalkingBonus();
   testEggHatchesChosenStarter();
   testBattleStatsUseBaseGenesLevelAndTraining();
   testEvolutionRequiresLevelAndHealthyStats();
+  testEvolveOfferStaysWhenStatsDipAndReoffersAtCap();
+  testGolbatShowsEvolveCtaWithoutBond();
   testCareMistakeDelaysEvolution();
   testTrainingRewardsClampAndAffectNeeds();
   testCatchRewardTrainsSpeedAndRecord();
@@ -498,12 +1230,36 @@ int main() {
   testCaughtDexIsSeparateFromRaisedDex();
   testCaughtPokemonAdvanceDailyCatchGoal();
   testDexRewardsApplyOnceAndCap();
+  testCollectionRanksAndFrameSelection();
+  testSpeciesChirpProfilesAreValidAndIndividual();
   testPetInteractionCooldownAndPersonalityBonus();
+  testNewPetResetsInteractionAndDecisionDeferrals();
+  testLevelCapsAtOneHundred();
+  testCeremonyCompletesToNewEgg();
+  testDeadlineHelpersHandleMillisRollover();
   testCatchChanceAndRolls();
   testRespectCatchIsLimitedAndHasNoCareReward();
   testCareBonusCapsStreakContribution();
   testFarewellAndRunawayReadiness();
   testBattleRewardsAndProgression();
+  testExpeditionStartAndClaim();
+  testHoennExpeditionSitesSealsAndMedal();
+  testExpeditionRequirementsAndTrainingChances();
+  testExpeditionItemsCapAndConsumeSafely();
+  testExpeditionHudStates();
+  testDayphaseHelpers();
+  testNightHungerDropsSlowerWhenAwake();
+  testOfflineNightHungerUsesHourOfEachMinute();
+  testShakePlayHasCooldownAndDailyCap();
+  testWalkGivesCappedJoyAndBond();
+  testStepCounterRewardsAndDailyReset();
+  testStepCounterWorksForEggAndShinyCatchRegistration();
+  testMorningGreetingOncePerDay();
+  testGen2EvolutionBranches();
+  testGen2StarterFamiliesAndDexCompletion();
+  testGen3DataAndEvolutionBranches();
+  testThumbBlobValidation();
+  testSaveBackupRoundTripAndValidation();
 
   if (failures) {
     std::cerr << failures << " Testfehler\n";

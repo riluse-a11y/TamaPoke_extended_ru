@@ -1,15 +1,16 @@
 {
   "name": "TamaPoke Extended RU",
-  "version": "1.32.2-ru",
+  "version": "1.36.2-ru",
+  "released": "2026-12-05",
   "new_install_prompt_erase": true,
   "builds": [
     {
       "chipFamily": "ESP32-S3",
       "parts": [
-        { "path": "firmware/tamapoke-1.32.2-ru-bootloader.bin", "offset": 0 },
-        { "path": "firmware/tamapoke-1.32.2-ru-partitions.bin", "offset": 32768 },
-        { "path": "firmware/tamapoke-1.32.2-ru-boot_app0.bin", "offset": 57344 },
-        { "path": "firmware/tamapoke-1.32.2-ru-app.bin", "offset": 65536 }
+        { "path": "firmware/tamapoke-1.36.2-ru-bootloader.bin", "offset": 0 },
+        { "path": "firmware/tamapoke-1.36.2-ru-partitions.bin", "offset": 32768 },
+        { "path": "firmware/tamapoke-1.36.2-ru-boot_app0.bin", "offset": 57344 },
+        { "path": "firmware/tamapoke-1.36.2-ru-app.bin", "offset": 65536 }
       ]
     }
   ]

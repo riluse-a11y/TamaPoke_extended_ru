@@ -20,7 +20,7 @@ enum StrId : uint8_t {
   // huevo
   S_EGG_HDR, S_EGG_LEGEND, S_EGG_RARE, S_EGG_TOUCH, S_EGG_MOVES, S_EGG_ALMOST,
   // formatos compartidos
-  S_POKEDEX_FMT,   // "POKEDEX %u/151"
+  S_POKEDEX_FMT,   // "POKEDEX %u/%u"
   S_NAME_FMT,      // "%s%s Nv.%u"
   // dialogo soltar
   S_RELEASE_FMT, S_YES, S_NO,
@@ -54,7 +54,7 @@ enum StrId : uint8_t {
   S_RUNAWAY_BTN,    // texto del boton de escapada por abandono (final triste)
   // dialogos de decision (evolucionar/mantener, despedirse/quedaros)
   S_EVO_Q, S_EVO_KEEP, S_FAR_Q, S_FAR_GO, S_FAR_STAY,
-  S_CHOOSE_STARTER,  // titulo de la eleccion del inicial (primera vez)
+  S_CHOOSE_STARTER, S_CHOOSE_REGION,  // seleccion inicial de region y starter
   S_NO_SPRITES, S_LOAD_SPRITES,  // aviso cuando falta el sprite en la SD
   S_WILD_BATTLE, S_FIGHT, S_RUN_BATTLE, S_WIN, S_LOSS, S_ROUNDS_FMT, S_DAMAGE_FMT, S_OK,
   S_ATTACK, S_DODGE, S_REST, S_HIT_FMT, S_MISSED, S_DODGED, S_RESTED_FMT, S_RAN,
@@ -82,12 +82,20 @@ enum StrId : uint8_t {
   S_ITEM_SNACK, S_ITEM_ENERGY, S_ITEM_CARE, S_ITEM_TRAIN, S_FOUND_ITEM_FMT,
   S_TRAIN_ATK, S_TRAIN_DEF, S_TRAIN_SPE, S_ITEM_MAXED,
   S_COLLECTION, S_FRAME_FMT, S_NEW_FRAME,
-  S_RANK_TRAINER, S_RANK_SCOUT, S_RANK_COLLECTOR, S_RANK_RESEARCHER, S_RANK_MASTER, S_RANK_COMPLETE,
+  S_RANK_TRAINER, S_RANK_SCOUT, S_RANK_COLLECTOR, S_RANK_RESEARCHER, S_RANK_MASTER,
+  S_RANK_KANTO, S_RANK_JOHTO, S_RANK_JOHTO_MASTER, S_RANK_COMPLETE,
+  S_RANK_HOENN, S_RANK_COMPLETE_ALL,
   S_MEMO_WATCH, S_MEMO_TURN_FMT, S_MEMO_WRONG,
   // kurze UI-Texte, die vorher als englische Literale im Sketch standen
   S_PLAY, S_LEVEL_SHORT_FMT, S_ROUND_SHORT_FMT, S_RAISED_CAUGHT_FMT,
   S_STATUS_NEW, S_STATUS_FLASH_NO,
   S_GOOD_MORNING,
+  // Schrittzaehler und Trail-Belohnungen
+  S_STEPS, S_STEPS_TODAY_FMT, S_STEPS_TOTAL_FMT, S_TRAIL_RANK_FMT,
+  S_SHINY_LUCK_FMT, S_CATCH_BONUS_FMT, S_STEP_GOAL_FMT, S_STEP_REWARD,
+  S_EXP_COAST, S_EXP_VOLCANO, S_EXP_FOREST, S_EXP_SEALS_FMT,
+  S_EXP_WALK_PROGRESS, S_EXP_WALK_EARNED,
+  S_EVO_NEED_BOND,
   STR_COUNT
 };
 

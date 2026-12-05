@@ -2,6 +2,7 @@
 #include <Arduino.h>
 #include <Preferences.h>
 #include "time_utils.h"
+#include "dex.h"
 
 // 1 tick = 1 minuto de juego. Baja este valor para probar mas rapido
 // (p. ej. 5000UL = las estadisticas caen 12x mas rapido).
@@ -52,8 +53,27 @@ enum ExpeditionItem : uint8_t {
   EXP_ITEM_TRAIN,
   EXP_ITEM_NONE = 0xFF,
 };
+#define EXPEDITION_SITE_COUNT 3
+enum ExpeditionSite : uint8_t {
+  EXP_SITE_COAST = 0,
+  EXP_SITE_VOLCANO,
+  EXP_SITE_FOREST,
+  EXP_SITE_NONE = 0xFF,
+};
 #define EXP_ITEM_COUNT 4
 #define EXP_ITEM_MAX 3
+
+// Belohnungen der taeglichen Schritt-Meilensteine. Die Werte werden nur
+// kurzzeitig fuer die Anzeige gespeichert; der eigentliche Fortschritt liegt
+// in stepDailyRewardMask/stepMilestoneMask.
+enum StepRewardEvent : uint8_t {
+  STEP_REWARD_NONE = 0,
+  STEP_REWARD_SNACK,
+  STEP_REWARD_ENERGY,
+  STEP_REWARD_TRAIN,
+  STEP_REWARD_TRAIL_RANK,
+};
+#define STEP_DAILY_GOAL_COUNT 3
 
 // Zustand fuer den kleinen Expeditions-Hinweis auf dem Hauptscreen.
 enum ExpeditionHudState : uint8_t {
@@ -73,9 +93,9 @@ enum TrainingStat : int8_t {
 enum : uint16_t {
   MED_LV10 = 1 << 0, MED_LV25 = 1 << 1, MED_LV50 = 1 << 2,
   MED_BERRY = 1 << 3, MED_STREAK7 = 1 << 4, MED_BOND = 1 << 5,
-  MED_FINAL = 1 << 6, MED_FIT = 1 << 7,
+  MED_FINAL = 1 << 6, MED_FIT = 1 << 7, MED_HOENN_EXPLORER = 1 << 8,
 };
-#define MED_COUNT 8
+#define MED_COUNT 9
 
 enum BattleRewardStat : uint8_t {
   BATTLE_REWARD_NONE = 0,
@@ -104,16 +124,16 @@ public:
   bool berryKnown = false;  // ya descubrio su baya favorita
   bool shiny = false;       // variante de color rara (se sortea en el huevo)
   uint32_t ageMinutes = 0;
-  int16_t speciesId = -1;      // numero de Pokedex (1-151), -1 = huevo
+  int16_t speciesId = -1;      // numero de Pokedex (1-DEX_COUNT), -1 = huevo
   int16_t prevSpeciesId = -1;  // para la animacion de evolucion
   uint8_t careMistakes = 0;   // descuidos: cada uno retrasa la evolucion 1 nivel
   bool sleeping = false;
   uint32_t lastSeenEpoch = 0;   // ultima hora RTC vista (para progresion offline)
   uint8_t ceremony = CER_NONE;  // despedida/escapada/liberacion en curso
   uint8_t lastEnd = CER_NONE;   // como acabo la anterior (afecta al huevo)
-  uint8_t dexReg[19] = { 0 };       // pokedex de criados (bitmap 151 bits)
-  uint8_t dexShinyReg[19] = { 0 };  // criados en version shiny
-  uint8_t dexCaught[19] = { 0 };    // pokedex de salvajes capturados
+  uint8_t dexReg[DEX_BITMAP_BYTES] = { 0 };       // pokedex de criados
+  uint8_t dexShinyReg[DEX_BITMAP_BYTES] = { 0 };  // shiny criado o capturado
+  uint8_t dexCaught[DEX_BITMAP_BYTES] = { 0 };    // pokedex de salvajes capturados
   // racha de cuidado diario (del jugador: persiste entre crianzas)
   uint16_t streak = 0, bestStreak = 0;
   uint32_t lastCareDay = 0;
@@ -134,7 +154,7 @@ public:
   uint16_t battleStreak = 0, bestBattleStreak = 0;
   uint8_t collectionFrame = 0;  // 0=Basis, weitere Rahmen ueber Dex-Meilensteine
   uint32_t lastPetInteractMinute = 0;
-  uint8_t dexRewardMask = 0;
+  uint16_t dexRewardMask = 0;
   uint32_t dailyGoalDay = 0;
   uint8_t dailyGoalType[DAILY_GOAL_COUNT] = { DAILY_GOAL_CARE, DAILY_GOAL_PLAY, DAILY_GOAL_CATCH };
   uint8_t dailyGoalProgress[DAILY_GOAL_COUNT] = { 0, 0, 0 };
@@ -142,6 +162,20 @@ public:
   uint8_t itemCounts[EXP_ITEM_COUNT] = { 0 };
   uint32_t expeditionEndEpoch = 0;
   uint8_t expeditionRewardItem = EXP_ITEM_NONE;
+  uint8_t expeditionSite = EXP_SITE_NONE;
+  uint8_t hoennSealMask = 0;
+  uint8_t expeditionMinutes = 0;
+  uint16_t expeditionSteps = 0;
+  uint8_t expeditionBonusItem = EXP_ITEM_NONE;
+  static uint16_t expeditionStepGoal(uint8_t minutes);
+  bool expeditionWalkBonusEarned() const;
+  // Schrittfortschritt des Spielers: heute wird am RTC-Tag zurueckgesetzt,
+  // der Gesamtwert bleibt ueber Eier und neue Pokemon erhalten.
+  uint32_t stepsToday = 0;
+  uint32_t stepsTotal = 0;
+  uint32_t stepDay = 0;
+  uint8_t stepDailyRewardMask = 0;
+  uint8_t stepMilestoneMask = 0;
   bool saveLoadedFromNvs = false;
   bool saveCreatedThisBoot = false;
 
@@ -165,7 +199,14 @@ public:
   bool applyPetEvent(uint8_t eventType);
   uint8_t interactPet(bool eveningBonus);
   bool applyShake();
-  uint8_t applyWalk(uint16_t steps);
+  uint8_t applyWalk(uint16_t steps, uint32_t nowEpoch = 0);
+  uint32_t stepGoal(uint8_t index) const;
+  bool stepGoalComplete(uint8_t index) const;
+  uint8_t stepTrailRank() const;
+  uint16_t stepShinyChancePer4096() const;
+  uint8_t stepCatchBonus() const;
+  bool showStepReward() const { return deadlineActive(millis(), stepRewardUntil); }
+  uint8_t lastStepReward() const { return lastStepRewardEvent; }
   bool takeMorningGreeting();
   PetPersonality personality() const;
   void ensureDailyGoals();
@@ -185,9 +226,12 @@ public:
   bool expeditionInventoryFull() const;
   bool canStartExpedition(uint8_t minutes, uint32_t nowEpoch) const;
   uint8_t expeditionTrainingChance(uint8_t minutes) const;
-  bool startExpedition(uint8_t minutes, uint32_t nowEpoch, uint8_t luckRoll, uint8_t itemRoll = 0);
+  bool startExpedition(uint8_t minutes, uint32_t nowEpoch, uint8_t luckRoll, uint8_t itemRoll = 0,
+                       ExpeditionSite site = EXP_SITE_COAST, uint8_t bonusRoll = 99);
   ExpeditionItem claimExpedition(uint32_t nowEpoch);
   bool useExpeditionItem(ExpeditionItem item, int8_t trainingStat = -1);
+  uint8_t hoennSealCount() const;
+  bool hasHoennSeal(ExpeditionSite site) const;
 
   // stats de combate: base real de gen 1 x genes + nivel + entrenamiento
   uint16_t atkStat() const;
@@ -215,15 +259,24 @@ public:
     uint32_t left = deadlineRemaining(n, evolveUntil);
     return 1.0f - (float)left / (float)EVOLVE_ANIM_MS;
   }
-  bool evolutionUnlocked() const;  // nivel reicht, Form kann sich noch entwickeln
-  bool canEvolveNow() const;  // lista: unlocked + wach + alle Balken >= 40
-  void evolve();              // dispara la transformacion (la llama un toque del usuario)
+  bool evolutionUnlocked() const;  // nivel/condicion: al menos una forma disponible
+  bool evolutionLevelReached() const;  // nivel alcanzado, aunque falte vinculo/hora
+  bool evolutionNeedsMoreBond() const;  // hay regla lista de nivel, pero bond < 50
+  bool canEvolveNow() const;  // lista: unlocked + wach + 3 de 4 valores > 40
+  uint8_t evolutionOptionCount() const;
+  int16_t evolutionOption(uint8_t index) const;
+  uint8_t evolutionRequiredLevel() const;
+  uint8_t evolutionRequiredLevelFor(int16_t target) const;
+  bool canEvolveTo(int16_t target) const;
+  void evolveTo(int16_t target);  // transforma a un objetivo elegido
+  void evolve();                  // compatibilidad: elige una opcion disponible
   bool canFarewellNow() const;  // forma final + 7 dias: lista para despedirse (boton)
   bool canRunawayNow() const;   // abandono total 1h: lista para escaparse (boton triste)
   // el usuario decide en un dialogo; "mantener/quedaros" pospone y re-ofrece luego
   bool wantEvolveButton() const;
   bool wantFarewellButton() const { return canFarewellNow() && ageMinutes >= farDeclinedAge; }
   void declineEvolve();
+  void resetEvolutionDeferral();
   void declineFarewell() { farDeclinedAge = ageMinutes + 1440; } // re-ofrece dentro de 1 dia
   // primera partida: el jugador elige inicial (Bulbasaur/Charmander/Squirtle)
   bool awaitingStarter() const { return starterPick; }
@@ -235,13 +288,13 @@ public:
     return raw > 100UL ? 100 : (uint8_t)raw;
   }
   bool isRegistered(int16_t dex) const {
-    return dex >= 1 && dex <= 151 && (dexReg[(dex - 1) >> 3] & (1 << ((dex - 1) & 7)));
+    return dex >= 1 && dex <= DEX_COUNT && (dexReg[(dex - 1) >> 3] & (1 << ((dex - 1) & 7)));
   }
   bool isCaught(int16_t dex) const {
-    return dex >= 1 && dex <= 151 && (dexCaught[(dex - 1) >> 3] & (1 << ((dex - 1) & 7)));
+    return dex >= 1 && dex <= DEX_COUNT && (dexCaught[(dex - 1) >> 3] & (1 << ((dex - 1) & 7)));
   }
   bool isShinyRegistered(int16_t dex) const {
-    return dex >= 1 && dex <= 151 && (dexShinyReg[(dex - 1) >> 3] & (1 << ((dex - 1) & 7)));
+    return dex >= 1 && dex <= DEX_COUNT && (dexShinyReg[(dex - 1) >> 3] & (1 << ((dex - 1) & 7)));
   }
   uint16_t registeredCount() const;
   uint16_t caughtCount() const;
@@ -249,16 +302,23 @@ public:
   uint8_t collectionRank() const;
   uint8_t unlockedCollectionFrameCount() const;
   bool setCollectionFrame(uint8_t frame);
-  void registerCaught(int16_t dex);
-  uint8_t nextDexGoal() const;
-  uint8_t applyDexRewards();
+  void registerCaught(int16_t dex, bool shinyVariant = false);
+  uint16_t nextDexGoal() const;
+  uint16_t applyDexRewards();
   uint8_t catchChanceForWild(int16_t wildDex, uint8_t wildLevel, uint8_t petLevel, bool closeWin) const;
   uint8_t respectCatchChanceForWild(int16_t wildDex, uint8_t wildLevel, uint8_t petLevel) const;
-  bool tryCatchWild(int16_t wildDex, uint8_t wildLevel, uint8_t petLevel, bool closeWin, uint8_t luckRoll);
-  bool tryRespectCatchWild(int16_t wildDex, uint8_t wildLevel, uint8_t petLevel, uint8_t luckRoll);
+  bool tryCatchWild(int16_t wildDex, uint8_t wildLevel, uint8_t petLevel, bool closeWin,
+                    uint8_t luckRoll, bool shinyVariant = false);
+  bool tryRespectCatchWild(int16_t wildDex, uint8_t wildLevel, uint8_t petLevel,
+                           uint8_t luckRoll, bool shinyVariant = false);
   bool lineHasUnregistered(int16_t base) const;
+  bool hasEvolutionPath(int16_t dex) const;
   uint8_t eggRarity() const;       // rareza del huevo actual (sin revelar especie)
   int16_t pickEggSpecies();        // publica para poder simular tiradas (EGGS)
+  uint8_t healthyStatCount() const {
+    return (uint8_t)((fullness > 40 ? 1 : 0) + (joy > 40 ? 1 : 0) +
+                     (energy > 40 ? 1 : 0) + (hygiene > 40 ? 1 : 0));
+  }
   uint8_t lowestStat() const { return min(min(fullness, joy), min(energy, hygiene)); }
   PetMood mood() const;
   // progreso de la ceremonia de despedida/escapada, 0..1 (para animarla)
@@ -275,7 +335,7 @@ public:
   bool showMedal() const { return deadlineActive(millis(), medalUntil); }
   bool showMilestone() const { return deadlineActive(millis(), milestoneUntil); }
   bool showDexReward() const { return deadlineActive(millis(), dexRewardUntil); }
-  uint8_t lastDexRewardGoal() const { return lastDexReward; }
+  uint16_t lastDexRewardGoal() const { return lastDexReward; }
   int careBonus() const;  // mejora del huevo por racha + vinculo
 
   // guardado periodico diferido: tick() marca pendiente y el loop lo vuelca
@@ -283,6 +343,10 @@ public:
   // ~1s ambos cores: asi no se ve ni corta el tactil)
   bool savePending() const { return pendingSave; }
   void flushSave();
+  // Versioned game-state backup for the browser USB tool; never includes SD data.
+  static constexpr size_t BACKUP_MAX_BYTES = 512;
+  size_t exportBackup(uint8_t *out, size_t capacity) const;
+  bool importBackup(const uint8_t *data, size_t length);
 
 private:
   Preferences prefs;
@@ -307,7 +371,7 @@ private:
   uint32_t medalUntil = 0;     // celebracion de medalla en pantalla
   uint32_t milestoneUntil = 0; // celebracion de hito de racha
   uint32_t dexRewardUntil = 0;
-  uint8_t lastDexReward = 0;
+  uint16_t lastDexReward = 0;
   uint32_t lastMorningDay = 0;
   uint32_t shakeReadyAt = 0;
   uint32_t shakeDay = 0;
@@ -319,17 +383,24 @@ private:
   uint8_t walkJoyToday = 0;
   uint8_t walkJoyHour = 0;
   uint8_t walkBondToday = 0;
+  uint32_t stepRewardUntil = 0;
+  uint8_t lastStepRewardEvent = STEP_REWARD_NONE;
+  uint8_t pendingStepRewardMask = 0;
 
   uint32_t today() const { return lastSeenEpoch ? lastSeenEpoch / 86400 : 0; }
   void registerCare();   // primer cuidado del dia: racha + vinculo
   void addBond(uint8_t amt);
   void noteDailyGoal(uint8_t goalType, uint8_t amount);
   void applyDailyReward();
+  void recordStepReward(uint8_t index);
+  void applyPendingStepRewards();
+  void ensureStepDay();
   void checkMedals();
   void tick();
   void hatch();
   void registerSpecies(int16_t dex);
   bool canReceiveExpeditionItem(ExpeditionItem item) const;
+  ExpeditionItem expeditionRewardFor(ExpeditionSite site, uint8_t minutes, uint8_t luckRoll, uint8_t itemRoll) const;
   void save();
   void load();
   static uint8_t clamp100(int v) { return v < 0 ? 0 : (v > 100 ? 100 : v); }
