@@ -30,3 +30,4 @@ web/firmware/tamapoke-*.bin
 
 # Local GitHub login leftover; never commit.
 .gh-auth/
+TamaPoke.ino.cpp
