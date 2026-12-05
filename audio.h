@@ -27,6 +27,10 @@ enum Sfx : uint8_t {
   SFX_BALL_BOUNCE,
   SFX_BALL_MISS,
   SFX_MEMO_STEP,
+  SFX_MEMO_PAD_0,
+  SFX_MEMO_PAD_1,
+  SFX_MEMO_PAD_2,
+  SFX_MEMO_PAD_3,
   SFX_ATTACK_QUICK,
   SFX_ATTACK_HEAVY,
   SFX_ENEMY_HIT,
@@ -35,6 +39,10 @@ enum Sfx : uint8_t {
   SFX_MINIGAME_OK,
   SFX_MINIGAME_BAD,
   SFX_LOW_HP,
+  SFX_EXPEDITION_START,
+  SFX_EXPEDITION_FOUND,
+  SFX_EXPEDITION_CLAIM,
+  SFX_ITEM_USE,
   SFX_COUNT
 };
 
@@ -52,3 +60,4 @@ bool audioEnabled();
 void audioSetMode(uint8_t mode);
 uint8_t audioMode();
 bool audioBusy();
+void speciesChirpPlay(int16_t dex, bool force = false);  // eigener, synthetisierter Spezies-Chirp

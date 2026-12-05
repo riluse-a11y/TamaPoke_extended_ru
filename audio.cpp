@@ -1,4 +1,5 @@
 #include "audio.h"
+#include "species_chirp.h"
 #include "pin_config.h"
 #include <Arduino.h>
 #include <Wire.h>
@@ -22,6 +23,13 @@ static uint8_t gMode = SOUND_FULL;
 static QueueHandle_t gQ = nullptr;
 static volatile bool gBusy = false;
 static uint32_t gLastQueuedAt[4] = {0, 0, 0, 0};
+static uint32_t gLastChirpAt = 0;
+
+enum AudioEventKind : uint8_t { AUDIO_EVENT_SFX = 0, AUDIO_EVENT_CHIRP };
+struct AudioEvent {
+  uint8_t kind;
+  uint8_t value;
+};
 
 // ---- I2C del códec ----
 static bool esW(uint8_t reg, uint8_t val) {
@@ -116,6 +124,10 @@ static const Note N_GAME_START[]   = {TRI(659, 58, 72), TRI(880, 64, 78), SQ(117
 static const Note N_BALL_BOUNCE[]  = {SL(820, 42, 520, 72, W_SQUARE)};
 static const Note N_BALL_MISS[]    = {NS(55, 56), SL(360, 110, 210, 68, W_SOFT)};
 static const Note N_MEMO_STEP[]    = {SQ(1047, 54, 68)};
+static const Note N_MEMO_PAD_0[]   = {SOFT(349, 82, 76)};
+static const Note N_MEMO_PAD_1[]   = {TRI(523, 82, 76)};
+static const Note N_MEMO_PAD_2[]   = {TRI(784, 82, 76)};
+static const Note N_MEMO_PAD_3[]   = {SQ(1047, 82, 76)};
 static const Note N_ATTACK_QUICK[] = {SL(980, 42, 1320, 90, W_TRI), SQ(1760, 38, 82)};
 static const Note N_ATTACK_HEAVY[] = {NS(36, 46), SL(330, 74, 700, 92, W_SQUARE), SQ(880, 52, 86)};
 static const Note N_ENEMY_HIT[]    = {SL(300, 70, 190, 82, W_SQUARE), NS(38, 44)};
@@ -124,6 +136,10 @@ static const Note N_WEAK_HIT[]     = {SOFT(420, 70, 58), SOFT(360, 90, 50)};
 static const Note N_MINIGAME_OK[]  = {SL(1047, 46, 1568, 88, W_TRI), TRI(1760, 42, 78)};
 static const Note N_MINIGAME_BAD[] = {NS(42, 52), SL(300, 95, 180, 70, W_SOFT)};
 static const Note N_LOW_HP[]       = {SQ(740, 70, 74), SIL(38), SQ(740, 70, 74)};
+static const Note N_EXPEDITION_START[] = {TRI(523, 52, 64), TRI(659, 62, 70), SL(784, 115, 1047, 72, W_TRI)};
+static const Note N_EXPEDITION_FOUND[] = {TRI(784, 55, 70), TRI(1047, 58, 76), TRI(1319, 65, 78), SOFT(1568, 130, 72)};
+static const Note N_EXPEDITION_CLAIM[] = {SOFT(988, 55, 66), TRI(1319, 70, 74), SL(1568, 115, 1976, 76, W_TRI)};
+static const Note N_ITEM_USE[] = {SOFT(659, 48, 62), SL(784, 95, 1175, 70, W_TRI)};
 
 struct SfxDef { const Note *n; uint8_t len; };
 static const SfxDef SFX[SFX_COUNT] = {
@@ -132,8 +148,10 @@ static const SfxDef SFX[SFX_COUNT] = {
   {N_BATTLE_WIN, 4}, {N_BATTLE_LOSS, 3}, {N_CATCH_OK, 3}, {N_CATCH_FAIL, 4},
   {N_DAILY_GOAL, 4}, {N_EVENT_SPARKLE, 5}, {N_REST, 2}, {N_COUNTER, 4},
   {N_MENU, 2}, {N_GAME_START, 3}, {N_BALL_BOUNCE, 1}, {N_BALL_MISS, 2}, {N_MEMO_STEP, 1},
+  {N_MEMO_PAD_0, 1}, {N_MEMO_PAD_1, 1}, {N_MEMO_PAD_2, 1}, {N_MEMO_PAD_3, 1},
   {N_ATTACK_QUICK, 2}, {N_ATTACK_HEAVY, 3}, {N_ENEMY_HIT, 2}, {N_EFFECTIVE, 3},
   {N_WEAK_HIT, 2}, {N_MINIGAME_OK, 2}, {N_MINIGAME_BAD, 2}, {N_LOW_HP, 3},
+  {N_EXPEDITION_START, 3}, {N_EXPEDITION_FOUND, 4}, {N_EXPEDITION_CLAIM, 3}, {N_ITEM_USE, 2},
 };
 
 static const uint8_t SFX_MIN_MODE[SFX_COUNT] = {
@@ -160,6 +178,10 @@ static const uint8_t SFX_MIN_MODE[SFX_COUNT] = {
   SOUND_FULL, // BALL_BOUNCE
   SOUND_FULL, // BALL_MISS
   SOUND_FULL, // MEMO_STEP
+  SOUND_FULL, // MEMO_PAD_0
+  SOUND_FULL, // MEMO_PAD_1
+  SOUND_FULL, // MEMO_PAD_2
+  SOUND_FULL, // MEMO_PAD_3
   SOUND_FULL, // ATTACK_QUICK
   SOUND_FULL, // ATTACK_HEAVY
   SOUND_FULL, // ENEMY_HIT
@@ -168,6 +190,10 @@ static const uint8_t SFX_MIN_MODE[SFX_COUNT] = {
   SOUND_MED,  // MINIGAME_OK
   SOUND_MED,  // MINIGAME_BAD
   SOUND_LOW,  // LOW_HP
+  SOUND_MED,  // EXPEDITION_START
+  SOUND_LOW,  // EXPEDITION_FOUND
+  SOUND_MED,  // EXPEDITION_CLAIM
+  SOUND_MED,  // ITEM_USE
 };
 
 static int16_t buf[256 * 2];  // estéreo intercalado (L=R)
@@ -216,7 +242,7 @@ static void playTone(const Note &note) {
   int total = SAMPLE_RATE * ms / 1000;
   int done = 0;
   int phase = 0;
-  const int16_t maxAmp = (int16_t)(7600L * note.vol * modeGainPct() / 10000);
+  const int16_t maxAmp = (int16_t)(9200L * note.vol * modeGainPct() / 10000);
   while (done < total) {
     int n = total - done; if (n > 256) n = 256;
     for (int i = 0; i < n; i++) {
@@ -244,15 +270,35 @@ static void playTone(const Note &note) {
   }
 }
 
+static void playSpeciesChirp(uint8_t dex) {
+  SpeciesChirpProfile profile{};
+  if (!speciesChirpProfile(dex, &profile)) return;
+  for (uint8_t i = 0; i < profile.count; i++) {
+    const SpeciesChirpNote &src = profile.notes[i];
+    uint8_t volume = src.volume;
+    if (gMode == SOUND_FULL && volume < 90) volume = (uint8_t)(volume + 10);
+    Note note = { src.frequency, src.durationMs, src.slide, volume, src.wave };
+    playTone(note);
+  }
+}
+
 static void audioTask(void *) {
-  uint8_t id;
+  AudioEvent event;
   for (;;) {
-    if (xQueueReceive(gQ, &id, portMAX_DELAY) && gReady && id < SFX_COUNT && gMode >= SFX_MIN_MODE[id]) {
+    if (!xQueueReceive(gQ, &event, portMAX_DELAY) || !gReady) continue;
+    bool isSfx = event.kind == AUDIO_EVENT_SFX && event.value < SFX_COUNT;
+    bool isChirp = event.kind == AUDIO_EVENT_CHIRP && event.value >= 1 && event.value <= 151 && gMode >= SOUND_MED;
+    if (isSfx && gMode < SFX_MIN_MODE[event.value]) continue;
+    if (isSfx || isChirp) {
       gBusy = true;
       digitalWrite(PA, HIGH);  // enciende el amplificador
       delay(8);                // deja que arranque
-      const SfxDef &d = SFX[id];
-      for (uint8_t i = 0; i < d.len; i++) playTone(d.n[i]);
+      if (isSfx) {
+        const SfxDef &d = SFX[event.value];
+        for (uint8_t i = 0; i < d.len; i++) playTone(d.n[i]);
+      } else {
+        playSpeciesChirp(event.value);
+      }
       delay(gMode == SOUND_FULL ? 90 : 60);  // deja salir la cola del DMA antes de cortar
       digitalWrite(PA, LOW);                 // apaga el amp entre sonidos (evita siseo)
       gBusy = false;
@@ -284,7 +330,7 @@ void audioBegin() {
   if (gMode > SOUND_FULL) gMode = SOUND_FULL;
 
   gReady = true;
-  gQ = xQueueCreate(32, sizeof(uint8_t));
+  gQ = xQueueCreate(32, sizeof(AudioEvent));
   xTaskCreatePinnedToCore(audioTask, "audio", 4096, nullptr, 1, nullptr, 0);
   sfxPlay(SFX_HATCH);  // jingle de arranque (confirma que suena)
 }
@@ -302,7 +348,8 @@ void sfxPlay(uint8_t id) {
     if (now - gLastQueuedAt[gMode] < 650UL && !criticalSfx(id)) return;
   }
   gLastQueuedAt[gMode] = now;
-  xQueueSend(gQ, &id, gMode == SOUND_FULL ? pdMS_TO_TICKS(28) : 0);
+  AudioEvent event = { AUDIO_EVENT_SFX, id };
+  xQueueSend(gQ, &event, gMode == SOUND_FULL ? pdMS_TO_TICKS(28) : 0);
 }
 
 void audioSetEnabled(bool on) {
@@ -325,4 +372,14 @@ uint8_t audioMode() { return gMode; }
 
 bool audioBusy() {
   return gBusy || (gQ && uxQueueMessagesWaiting(gQ) > 0);
+}
+
+void speciesChirpPlay(int16_t dex, bool force) {
+  if (!gReady || !gQ || gMode < SOUND_MED || dex < 1 || dex > 151) return;
+  uint32_t now = millis();
+  uint32_t cooldown = force ? 220UL : 800UL;
+  if (gLastChirpAt && now - gLastChirpAt < cooldown) return;
+  gLastChirpAt = now;
+  AudioEvent event = { AUDIO_EVENT_CHIRP, (uint8_t)dex };
+  xQueueSend(gQ, &event, gMode == SOUND_FULL ? pdMS_TO_TICKS(28) : 0);
 }
